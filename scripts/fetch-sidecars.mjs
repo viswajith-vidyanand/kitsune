@@ -17,7 +17,7 @@
  * the README documents which version is known-good on this machine.
  */
 import { createWriteStream } from "node:fs";
-import { mkdir, stat, rm, rename } from "node:fs/promises";
+import { mkdir, stat, rm, rename, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { pipeline } from "node:stream/promises";
@@ -32,17 +32,27 @@ const GB = 1024 ** 3;
 
 const TOOLS = {
   "llama-cpp": {
-    desc: "llama.cpp llama-server (chat model server) — official CUDA 12.4 build",
-    size: 0.25 * GB,
+    desc: "llama.cpp llama-server — nightly CUDA 12.4 build (+ its CUDA-DLL archive)",
+    size: 0.73 * GB,
     async run() {
-      const api = await getJson(
-        "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+      // Stable tags ship no binaries; CUDA builds live on nightly tags (bXXXXX).
+      // Each nightly splits: binaries zip + a matching cudart (CUDA DLLs) zip.
+      const releases = await getJson(
+        "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"
       );
-      const asset = api.assets.find((a) => /bin-win-cuda-12\.4-x64\.zip$/.test(a.name));
-      if (!asset) throw new Error("cuda asset not found in latest release");
-      log(`release ${api.tag_name} → ${asset.name} (${mb(asset.size)})`);
-      await download(asset.browser_download_url, path.join(TOOLS_DIR, asset.name));
-      await unzip(path.join(TOOLS_DIR, asset.name), TOOLS_DIR);
+      const binPat = /^llama-b\d+-bin-win-cuda-12\.4-x64\.zip$/;
+      const rel = releases.find((r) => r.assets.some((a) => binPat.test(a.name)));
+      if (!rel) throw new Error("no recent nightly carries the win-cuda-12.4 build");
+      const bins = rel.assets.filter((a) => binPat.test(a.name) || /^cudart-llama-bin-win-cuda-12\.4-x64\.zip$/.test(a.name));
+      log(`nightly ${rel.tag_name}: ${bins.map((a) => a.name).join(" + ")}`);
+      for (const asset of bins) {
+        const dest = path.join(TOOLS_DIR, asset.name);
+        if (!(await exists(dest))) await download(asset.browser_download_url, dest);
+        else log(`  (cached) ${asset.name}`);
+        await unzip(dest, TOOLS_DIR);
+      }
+      await writeFile(path.join(TOOLS_DIR, "llama-cpp.pin.txt"), `${rel.tag_name}\n`, "utf8");
+      log(`pinned: ${rel.tag_name}`);
     },
     verify() { return has(["tools/llama-server.exe"]) || has(["tools/llama-server/llama-server.exe"]); }
   },
@@ -147,6 +157,18 @@ const TOOLS = {
     verify() { return has(["tools/venv/Scripts/python.exe"]); }
   },
 
+  "chat-model": {
+    desc: "qwen3:8b Q4_K_M GGUF (the chat model llama-server serves) — official Qwen quant",
+    size: 5.03 * GB,
+    async run() {
+      await download(
+        "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+        path.join(TOOLS_DIR, "models", "qwen3-8b-q4_k_m.gguf")
+      );
+    },
+    verify() { return has(["tools/models/qwen3-8b-q4_k_m.gguf"]); }
+  },
+
   "exo-check": {
     desc: "D16c: re-verify the multi-device cluster option (llama.cpp --rpc alternative)",
     size: 0,
@@ -191,8 +213,25 @@ async function download(url, dest) {
 }
 async function unzip(zip, dest) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${zip}','${dest}')`;
-  execFileSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "pipe" });
-  log(`✓ unzipped ${path.basename(zip)}`);
+  const tmp = `${dest}.__extract`;
+  await rm(tmp, { recursive: true, force: true });
+  const psTmp = ps.replace(`'${dest}')`, `'${tmp}')`);
+  execFileSync("powershell", ["-NoProfile", "-Command", psTmp], { stdio: "pipe" });
+  // merge entries with overwrite (ExtractToDirectory cannot overwrite)
+  const { readdir, rename } = await import("node:fs/promises");
+  for (const entry of await readdir(tmp, { withFileTypes: true })) {
+    const from = path.join(tmp, entry.name);
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      await mkdir(to, { recursive: true });
+      for (const f of await readdir(from)) await rename(path.join(from, f), path.join(to, f));
+    } else {
+      await rm(to, { force: true });
+      await rename(from, to);
+    }
+  }
+  await rm(tmp, { recursive: true, force: true });
+  log(`✓ unzipped ${path.basename(zip)} (merged)`);
 }
 
 // ─── main ───────────────────────────────────────────────────────────────────

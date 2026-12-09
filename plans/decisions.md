@@ -119,7 +119,19 @@ obscura is a browser engine).
 | 32B Q4 (19.76 GB) | needs ≥32 GB RAM | — | **hardware upgrade required** |
 | 70B-class (~40 GB Q4) | — | — | **unreachable on 15.4GB by any strategy — stated plainly in the ETA UI** |
 
-**ETA feature now has real numbers:** the app measures (model × ctx × layer split) tok/s via probe, and the advisor recommends the 8B@16K split by default; "bigger model" options show their measured cost before you commit.
+**⚠️ MEASURED CORRECTION (this machine, 2026-12-09 — on-device `llama-bench`, Step 2):** the
+estimates above assumed desktop-clocked GPUs. **This laptop's RTX 3060 is thermally throttled to
+900 MHz** (max 2100 MHz; 88°C, SW thermal slowdown, P0) and decodes **qwen3:8b Q4_K_M at
+~2.3–2.5 tok/s sustained** (llama-bench tg32 = 2.32 t/s; prompt processing still 20.6 t/s).
+Context (4K–16K) and KV type (f16 vs q8) do NOT change it — the GPU clock is the wall.
+Consequence: **8B @ 2.4 t/s → a 15-scene lesson ≈ 4+ hours** — the estimate table above is WRONG
+for this hardware and is superseded by measurement. This is exactly why the ETA feature measures
+per-machine (ui-spec §6) instead of quoting estimates.
+
+**Revised plan for this machine (pending 4B measurement):** default to **qwen3:4b Q4_K_M**
+(~3.2 GB — smaller footprint, expect ~2× the 8B decode) with ETA honesty; the 8B stays the
+"quality mode" the ETA screen prices visibly; a BYO-key cloud model (the user's NVIDIA NIM key)
+is the opt-in speed upgrade — architecture already supports it via the baseUrl config (D3).
 
 ---
 

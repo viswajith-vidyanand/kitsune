@@ -6,7 +6,13 @@
   "scripts": {
     "start": "tsx watch src/index.ts",
     "start:once": "tsx src/index.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "smoke:model": "tsx smoke/model.ts",
+    "smoke:probe": "tsx smoke/probe.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@openmaic/generation": "0.3.37"
   },
   "devDependencies": {
     "@types/node": "20.19.37",
