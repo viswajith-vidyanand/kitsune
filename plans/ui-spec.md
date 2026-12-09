@@ -1,0 +1,134 @@
+# LearnSmith — UI Specification (owner-built, animation-rich)
+
+> This document is the contract between the harness and the UI. Build against it in React 19 +
+> Vite + Tailwind 4 inside `apps/web`. You own everything visual: components, motion, illustration.
+> The harness owns: the data contracts, the IPC surface, the DSL your player renders.
+> Reference material: `@openmaic/renderer` exports (component inventory below) and the OpenMAIC
+> classroom page (visual reference for slide playback). Your work: make it *better*, local-first,
+> and unmistakably ours.
+
+---
+
+## 1. Product identity
+
+LearnSmith is a **local-first learning companion**. The whole product feeling flows from three facts: everything runs on the user's machine, the model is theirs, and time is real (the ETA feature). Design implications:
+
+1. **The machine is visible, not hidden.** GPU, tok/s, model name, ETA are first-class UI citizens — shown like an instrument panel, not logs. This is the app's signature.
+2. **Calm and deep.** Long study sessions; dark-first palette; low-chroma surfaces; one accent color.
+3. **Motion teaches.** Animation marks moments where the app hands control to the learner: a lesson opening, a scene arriving, an answer being judged. Everything else stays out of the way.
+4. **Honest states.** Empty, extracting, slow-but-fine, and error all look intentional. A 30–75 min generation must *feel* paced, not broken.
+
+## 2. Shell (Tauri window)
+
+- Window: min 1180×760, default 1440×900, resizable. `decorations: false` — draw your own title bar.
+- Title bar: 40px, drag region, app wordmark left, right side: window controls (Windows-style) + a **StatusChip** (model · tok/s or "idle") that doubles as a link to Settings.
+- Left **AppRail**: 64px collapsed icons + labels only in Library; expands to 220px on pointer dwell/pin. Sections: Library, Intake (+), Now (jobs, badge count), Tutor (M2), Settings.
+- Content area: max-width 1200 centered for Library/Intake; **full-bleed for Player** (overlays everything).
+- Crash-resume: a "resume where you left off" affordance in the rail after an unclean exit.
+
+## 3. Design tokens (define once in Tailwind theme + CSS vars)
+
+**Color — dark first (light theme optional later):**
+
+| Token | Value | Use |
+|---|---|---|
+| `bg` | `#0B0E14` | app background |
+| `surface` | `#11151F` | cards, rail |
+| `surface-2` | `#171D2B` | raised cards, popovers |
+| `border` | `#232B3D` | 1px hairlines |
+| `text` | `#E7EBF4` | primary |
+| `text-dim` | `#8B94A9` | secondary |
+| `accent` | `#7C6CFF` | primary actions, focus, brand |
+| `accent-soft` | `#7C6CFF22` | hovers, selected |
+| `ok` | `#45D483` | success, done |
+| `warn` | `#F5B94A` | needsOcf, slow ETA |
+| `danger` | `#F26D6D` | errors, cancel |
+| `viz-1..4` | `#7C6CFF` `#45D483` `#F5B94A` `#5AC8FA` | charts/progress |
+
+**Type:** UI = Inter (self-hosted, `@fontsource-variable/inter`); lesson *reading* content = Literata (serif, pairs with renderer slides); code/equations/mono = JetBrains Mono. Scale: 11/12/13/15/17/22/30/40 with 1.35 line-height for reading content.
+
+**Space/radii:** 4px base scale (4,8,12,16,24,32,48). Radii: 8 (controls), 12 (cards), 18 (modals), 999 (chips). Shadows: one soft elevation only (`0 8px 24px #0006`).
+
+**Motion tokens (the system's spine — everything references these):**
+
+| Token | Value | Used for |
+|---|---|---|
+| `dur-fast` | 120ms | hovers, toggles, chips |
+| `dur-base` | 200ms | cards, menus, state swaps |
+| `dur-scene` | 360ms | scene arrival in player |
+| `dur-moment` | 600ms | lesson open, answer verdict |
+| `ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrances (expo-out) |
+| `ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | state swaps |
+| `spring-pop` | stiffness 340 / damping 26 | verdict stamps, toggles |
+| `spring-float` | stiffness 180 / damping 24 | panels, sheets |
+
+Global rule: `prefers-reduced-motion: reduce` → all durations →1 crossfade 120ms, no transforms.
+
+## 4. Screens (each: purpose → layout → components → states → motion)
+
+### 4.1 Library (home)
+Purpose: the learner's shelf. Empty state teaches the loop in one glance.
+Layout: header row (collections filter chips + sort) → responsive grid of LessonCards (min 260px) → right-side "Continue where you left off" rail when a lesson is in progress.
+LessonCard: cover (first slide thumbnail or gradient + scene-type glyph), title, 2-line description, module/scene count, progress bar (scenes completed / quiz best), last-opened.
+States: empty (illustrated dropzone CTA + one-line "drop a PDF, a folder, a YouTube link"), loading (skeleton cards), error (inline retry).
+Motion: cards stagger-in on mount (30ms each, `ease-out`); hover lifts 2px + cover parallax 4px.
+
+### 4.2 Intake
+Purpose: get material in, preview the cost, start the job.
+Layout: two columns. Left (60%): **SourceTabs** [Files · Folder · YouTube/Link · Web URL] → per-source dropzone (drag-drop or browse; the app reads bytes natively — no upload limits). Right (40%): **JobBrief** — requirement textarea (prefilled examples), source chips list, **ETAPreview** (model chip + "≈ 35–50 min" computed from Step-9 numbers + per-stage breakdown outline/scenes) + Create button (disabled with reason tooltip when model/tools missing).
+Extraction rows (below sources): per-file card — icon, name, size, status (queued/extracting/ready/failed · failed = server's verbatim error), meta chips (pages, images, `needsOcf` warning chip with "Enable better extraction" upsell → Marker sidecar).
+Motion: dropzone active = accent ring pulse (1.6s loop); file accepted = ripple + card morphs in; ETA number ticks up as scenes estimate refines.
+States: no sources (prompt), mixed batches (one failed file must not block the batch), big files (>50MB = explicit warning chip, not a silent skip).
+
+### 4.3 Now (jobs)
+Purpose: make waiting feel instrumented, not broken.
+JobCard: title, phase label (outline → scenes → narration), progress ring + `8/23 scenes`, live tok/s, ETA countdown (mono), running scene title (what it's writing right now), Cancel (confirm) + "run in background" minimize.
+States: queued (calm pulse), running (tok/s sparkline), paused/failed (server error verbatim + Retry button when retryable), succeeded (→ "Open lesson" CTA + warning banner if `result.warning`).
+Motion: progress ring sweeps; countdown digits roll; on scene-complete, micro-flash on the card's scene rail (23 dots).
+
+### 4.4 Lesson Player (fullscreen overlay — the centerpiece)
+Layout: 100% canvas stage (the renderer) + minimal chrome that auto-hides after 2s idle: top (lesson title, scene `3/23`, exit), bottom (prev/next, play/pause narration, scene-rail thumbnails, progress).
+Scene types you render: **slide** (SlideCanvas + effects), **quiz** (bespoke QuizScene — below), **interactive** (renderer interactive/HTML scene; sandbox same-origin).
+**QuizScene (named deliverable, you own it):** question, options (single/multi), submit → verdict stamp (`spring-pop`) → correct: ok stamp + `analysis` expands (maximum 3 lines, "show more"); incorrect: danger stamp + the correct answer highlighted + explanation. Short-answer: textarea → deterministic exact-match; else Kev semantic verdict with confidence — **below threshold → "review yourself" chip (never a silent wrong score)**. Score tracked → progress row.
+Motion choreography (the app's soul — spend your budget here):
+- **Lesson open** (600ms): curtain wipe from center, stage settles with 6px scale-up, controls fade in at +300ms.
+- **Scene arrival** (360ms): slide scenes crossfade + 8px rise; quiz scenes wipe-in from left with the question leading; interactive scenes scale from 0.98.
+- **Narration cue**: subtle bottom-bar waveform pulse synced to text (M1 = text track; M2 = audio).
+- **Answer verdict** (600ms): stamp springs in, option rows re-tint, explanation height-animates.
+- **Exit**: everything dims, Library card scales up to receive you.
+
+### 4.5 Tutor (M2)
+Chat panel (user bubbles right, tutor left), citations as inline chips opening the source chunk, "from your documents" scope chip. Empty state: suggested starter questions generated from the library.
+
+### 4.6 Settings / Model
+Sections: **Hardware** (GPU, VRAM, RAM, CPU — read from Rust) · **Model** (picker; per-mode measured tok/s table: full-GPU vs split vs heavy-offload; context slider 8–16K; health check; missing-context warning) · **ETA calibration** (re-run probe) · **Sidecars** (whisper status + model switcher EN/ML-HI; Scrapling venv; SearXNG toggle + one-click enable; Kev on/off) · **Skills** (bundled skill list, open in editor, create) · **About** (versions, third-party licenses incl. SearXNG AGPL notice).
+States: every sidecar has installed/missing/failed with a fix action; never a dead toggle.
+
+## 5. Component inventory (yours to build; contracts fixed)
+
+**Bespoke:** AppShell, TitleBar+StatusChip, AppRail, LibraryGrid, LessonCard, SourceTabs, Dropzone, ExtractionCard, ETAPreview, ETAChip, JobCard, ProgressRing, SceneRail, PlayerChrome, QuizScene, TutorPanel, SettingsSections, SkillEditor, Toast.
+**From `@openmaic/renderer` (do not rebuild):** `SlideCanvas`, `SlideElement`, `SlideRendererProvider`/`useSlideContext`, effects `HighlightOverlay`, `SpotlightOverlay`, `LaserOverlay`, `ZoomWrapper`, `useViewportSize`, `cn`. Import `@openmaic/renderer/fonts.css` equivalents after self-hosting fonts (§F5 fix).
+**Rules:** new components in `apps/web/src/components/*`; motion helpers in one `motion.ts` (durations/easings exported as tokens); no per-component ad-hoc easings.
+
+## 6. Data contracts (the UI's API surface — build against these)
+
+- `GET /engine/api/lessons` → `{ lessons: [{ id, title, description, sceneCount, progress, createdAt }] }`
+- `GET /engine/api/lessons/:id` → `{ id, title, dsl: <stage JSON per @openmaic/dsl> }` — the player renders this; **DSL is the contract** (scene types `slide | quiz | interactive`; quiz: `QuizContent` with `question.answer`, `hasAnswer`, `analysis`).
+- `POST /engine/api/documents` (bytes from native dialog, no HTTP limits) · `GET /engine/api/documents` (status incl. `needsOcf`, `error` verbatim) · `DELETE`.
+- `POST /engine/api/jobs` `{ requirement, documentIds[] }` → `{ jobId, pollUrl, eta }` · `GET /engine/api/jobs/:id` → `{ status, step, scenesGenerated, totalScenes, progress, result:{ classroomId, url, warning }, error, retryable }` · `POST /engine/api/jobs/:id/cancel`.
+- `POST /engine/api/progress` `{ lessonId, sceneId, completed, quizScore }` · `GET`.
+- Tauri `invoke('system_info')` → `{ gpu, vram, ram, cpu }` · `invoke('model_probe')` → `{ model, tokPerSec, ttftMs, contextLen }`.
+- Kev grading: `POST http://127.0.0.1:8009/v1/systemone` `{ state, questions: { verdict: { type: "noul"|"score", ... } } }` → calibrated probabilities. UI never calls Kev directly; engine does and returns the verdict + confidence.
+
+## 7. Build order (your handoff checklist)
+
+1. Tokens + Tailwind theme + `motion.ts` + TitleBar/AppRail skeleton (Step 0 scaffold gives you this).
+2. Library + empty state (static data OK).
+3. Intake + ETAPreview (mock job creation).
+4. Now/Jobs (mock poll loop).
+5. QuizScene standalone (hardcode a DSL quiz JSON — the highest-risk component, build it first among player pieces).
+6. Player shell + slide scenes via renderer + choreography §4.4.
+7. Settings/Model + Hardware panel.
+8. Wire to real contracts (§6); reduced-motion pass; empty/error/missing-sidecar pass.
+
+Accessibility: keyboard full traversal, focus rings on `accent`, quiz operable by keyboard, contrast ≥4.5 on text, no motion-only feedback (verdicts are color+shape+text).
