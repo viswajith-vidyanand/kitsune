@@ -1,4 +1,4 @@
-const ITEMS = [
+﻿const ITEMS = [
   { id: "library", label: "Library" },
   { id: "intake", label: "Intake" },
   { id: "now", label: "Now" },
@@ -16,14 +16,14 @@ export function AppRail({ active, onNavigate }: { active: string; onNavigate: (v
           title={it.label}
           className="flex h-11 w-[52px] flex-col items-center justify-center rounded-[10px] text-[9px]"
           style={{
-            color: active === it.id ? "var(--text)" : "var(--text-dim)",
-            background: active === it.id ? "var(--accent-soft)" : "transparent",
+            color: active === it.id ? "var(--color-dark-on-surface)" : "var(--color-dark-on-surface-variant)",
+            background: active === it.id ? "var(--color-dark-primary-container)" : "transparent",
             border: "none",
             cursor: "pointer"
           }}
         >
           <span aria-hidden style={{ fontSize: 14 }}>
-            {it.id === "settings" ? "⚙" : it.id === "intake" ? "+" : it.id === "library" ? "▤" : it.id === "now" ? "◐" : "✎"}
+            {it.id === "settings" ? "âš™" : it.id === "intake" ? "+" : it.id === "library" ? "â–¤" : it.id === "now" ? "â—" : "âœŽ"}
           </span>
           {it.label.split(" ")[0]}
         </button>

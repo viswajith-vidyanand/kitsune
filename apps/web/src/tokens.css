@@ -1,64 +1,141 @@
 /*
- * §3 + §17: every component reads tokens only. midnight-loft is the default
- * theme manifest (themes/midnight-loft/theme.json mirrors these values).
- * Later themes swap the [data-theme] block — no component may hard-code colors.
+ * Kitsune design tokens — ported 1:1 from the owner's design system
+ * (design/…/kitsune_design_system.md + each screen's tailwind.config).
+ * Tailwind v4: CSS vars + @theme inline. Dark mode is class-based
+ * (<html class="dark">) to match their `darkMode: 'class'` screens.
+ * Default theme: dark chalkboard (cozy night study) — Settings can switch.
  */
 
-:root,
-[data-theme="midnight-loft"] {
-  color-scheme: dark;
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --bg: #17141f;
-  --surface: #1f1b2b;
-  --surface-2: #272134;
-  --border: #322b45;
-  --text: #f0e9dd;
-  --text-dim: #a89fb4;
-  --accent: #ffb84d;
-  --accent-soft: rgba(255, 184, 77, 0.14);
-  --violet: #8b7cf6;
-  --ok: #45d483;
-  --warn: #f5b94a;
-  --danger: #f26d6d;
-  --viz-1: #8b7cf6;
-  --viz-2: #45d483;
-  --viz-3: #f5b94a;
-  --viz-4: #5ac8fa;
-  --paper: #f3e9d7;
+@theme {
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-body: "Source Sans 3", system-ui, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, monospace;
+  --font-symbols: "Material Symbols Outlined";
 
-  /* materials (A: warm paper grain, corkboard slides) */
-  --grain-opacity: 0.05;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  --board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Ccircle cx='1' cy='1' r='0.6' fill='%23ffffff' opacity='0.04'/%3E%3C/circle%3E%3C/svg%3E");
+  --color-fox: #d95d24;
+  --color-sage: #648f7b;
+  --color-honey: #fdc57e;
 
-  /* type */
-  --font-ui: "Inter", system-ui, sans-serif;
-  --font-read: "Literata", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* light: Sunlit Study Room */
+  --color-light-primary: #a23900;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-container: #c64f16;
+  --color-light-on-primary-container: #fffbff;
+  --color-light-secondary: #3d6754;
+  --color-light-on-secondary: #ffffff;
+  --color-light-secondary-container: #bfedd5;
+  --color-light-on-secondary-container: #436d5a;
+  --color-light-tertiary: #7c5417;
+  --color-light-on-tertiary: #ffffff;
+  --color-light-tertiary-container: #986c2e;
+  --color-light-on-tertiary-container: #ffcf9e;
+  --color-light-error: #ba1a1a;
+  --color-light-on-error: #ffffff;
+  --color-light-error-container: #ffdad6;
+  --color-light-on-error-container: #93000a;
+  --color-light-background: #fff8f6;
+  --color-light-on-background: #251914;
+  --color-light-surface: #fff8f6;
+  --color-light-surface-dim: #ecd5cd;
+  --color-light-surface-bright: #fff8f6;
+  --color-light-surface-container-lowest: #ffffff;
+  --color-light-surface-container-low: #fff1ec;
+  --color-light-surface-container: #ffe9e2;
+  --color-light-surface-container-high: #fbe3db;
+  --color-light-surface-container-highest: #f5ded6;
+  --color-light-on-surface: #251914;
+  --color-light-surface-variant: #fddbd0;
+  --color-light-on-surface-variant: #584239;
+  --color-light-outline: #8c7168;
+  --color-light-outline-variant: #dfc0b4;
+  --color-light-inverse-surface: #3b2d28;
+  --color-light-inverse-on-surface: #ffede7;
+  --color-light-inverse-primary: #ffb599;
 
-  /* radii + elevation */
-  --r-control: 8px;
-  --r-card: 12px;
-  --r-modal: 18px;
-  --shadow-1: 0 8px 24px rgba(0, 0, 0, 0.4);
+  /* dark: Espresso Chalkboard (default) */
+  --color-dark-primary: #ffb599;
+  --color-dark-on-primary: #5a1c00;
+  --color-dark-primary-container: #eb6a30;
+  --color-dark-on-primary-container: #ffdbcf;
+  --color-dark-secondary: #a3d0ba;
+  --color-dark-on-secondary: #0a3728;
+  --color-dark-secondary-container: #275140;
+  --color-dark-on-secondary-container: #bfe8d5;
+  --color-dark-tertiary: #f4bd76;
+  --color-dark-on-tertiary: #462a00;
+  --color-dark-tertiary-container: #b88847;
+  --color-dark-on-tertiary-container: #ffdea6;
+  --color-dark-error: #ffb4ab;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000a;
+  --color-dark-on-error-container: #ffdad6;
+  --color-dark-background: #1c110c;
+  --color-dark-on-background: #f5ded6;
+  --color-dark-surface: #1c110c;
+  --color-dark-surface-dim: #1c110c;
+  --color-dark-surface-bright: #443631;
+  --color-dark-surface-container-lowest: #160c08;
+  --color-dark-surface-container-low: #251914;
+  --color-dark-surface-container: #291d18;
+  --color-dark-surface-container-high: #342722;
+  --color-dark-surface-container-highest: #40322c;
+  --color-dark-on-surface: #f5ded6;
+  --color-dark-surface-variant: #584239;
+  --color-dark-on-surface-variant: #dfc0b4;
+  --color-dark-outline: #a78b80;
+  --color-dark-outline-variant: #584239;
+  --color-dark-inverse-surface: #f5ded6;
+  --color-dark-inverse-on-surface: #3b2d28;
+  --color-dark-inverse-primary: #a63b00;
 
-  /* §3 motion tokens (theme-overridable) */
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
-  --dur-scene: 360ms;
-  --dur-moment: 600ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* spacing gutters (their scale) */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
 
-  /* layout */
-  --rail-w: 64px;
-  --titlebar-h: 40px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+
+  /* motion (their system) */
+  --duration-state: 120ms;
+  --duration-slide: 260ms;
+  --duration-exit: 160ms;
+  --ease-state: cubic-bezier(0.2, 0, 0, 1);
+  --ease-slide: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+.material-symbols-outlined {
+  font-family: var(--font-symbols);
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-feature-settings: "liga";
+  font-variation-settings:
+    "FILL" 0,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-fast: 1ms; --dur-base: 1ms; --dur-scene: 1ms; --dur-moment: 1ms; }
-}
-
-@media (prefers-color-scheme: light) {
-  /* §17: light scheme only *suggests*; a user-chosen theme always wins. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

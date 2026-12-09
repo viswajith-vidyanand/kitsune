@@ -1,122 +1,64 @@
-# LearnSmith UI — Builder Dossier
+# Kitsune UI — Builder Dossier v2 (after the design import)
 
-Everything you need to build the UI. Depth lives in `plans/ui-spec.md`; this file is
-the execute-now version. Default theme: **Midnight Loft** (A).
+> The owner's design landed and is now the source of truth: `apps/web/design/
+> stitch_character_sprite_animation_frames/` — design system md + 16 screen
+> mockups + the fox sprite canvases. Tokens are ported into Tailwind v4
+> (`src/tokens.css`, `@theme` + class-based dark). Default theme: Dark Chalkboard.
 
-## 0. What already exists (keep, extend, replace)
+## 1. Port table — mockup → component → data binding
 
-```
-apps/web/src/tokens.css      §3 + §17 token system — KEEP, extend per theme
-apps/web/src/app.css          app shell grid (.app-grid/.titlebar/.rail/.content) — KEEP
-apps/web/src/motion.ts        motion tokens — KEEP
-apps/web/src/App.tsx          Step-0 scaffold — REPLACE with router + phases
-apps/web/src/components/TitleBar.tsx     KEEP (add data-tauri-drag-region — already there)
-apps/web/src/components/AppRail.tsx       KEEP (extend with badges: active jobs count)
-apps/web/src/components/SettingHintChip.tsx  §18 hover-hint demo — PROMOTE to <Hintable>
-apps/web/src/content/hints.ts             your copy lives here — EXTEND to every setting
-apps/web/public/sprite/teacher.html       YOUR fox rig (11 states) — port to <TeacherSprite>
-apps/web/public/sprites/fox/*.png         11 vendored sheets — KEEP (respect theme retint)
-```
+| # | Design file | Component | Binds to |
+|---|---|---|---|
+| 1 | `setup_1_cold_open` | `screens/SetupIntro.tsx` | static script (`content/onboarding.ts`); ends → 2 |
+| 2 | `setup_2_pick_your_room` | `screens/PickRoom.tsx` | theme toggle (dark/light class on `<html>`) |
+| 3 | `setup_3_hardware_model` | `screens/SetupHardware.tsx` | `GET /api/system/info`, `GET /api/config`, `POST /api/providers`, `<Hintable>` per option |
+| 4 | `setup_4_calibration` | `screens/Calibration.tsx` | `POST /api/model/probe` → tok/s + ETA |
+| 5 | `setup_5_what_s_possible` | `screens/WhatsPossible.tsx` | static micro-demos |
+| 6 | `library_home` | `screens/Library.tsx` | `invoke('db_list_lessons')`, empty + continue states |
+| 7 | `new_classroom` | `screens/NewClassroom.tsx` | `POST /api/documents` (files), `POST /api/ingest/link` (YouTube/web), topic mode; `GET /api/formats` |
+| 8 | `plan_review` | `screens/PlanReview.tsx` | `POST /api/generate` (Step 6) → module map + per-module ETA |
+| 9 | `the_player_classroom` | `screens/Player.tsx` | `invoke('db_get_lesson')` dsl + **`GET /api/teacher/events` (SSE)** |
+| 10 | `quiz_scene` | `components/QuizScene.tsx` | DSL `QuizContent`, exact-match; Kev verdicts w/ "review yourself" |
+| 11 | `video_scene` | `components/VideoScene.tsx` | chapter clips (aligned in Step 4b), transcript sync |
+| 12 | `module_preparing` | `components/ModulePreparing.tsx` | job `step=module:preparing` states |
+| 13 | `session_recap` | `screens/Recap.tsx` | progress + streaks (Step 3 tables) |
+| 14 | `now_active_jobs` | `screens/Now.tsx` | `GET /api/jobs/:id` (Step 7) |
+| 15 | `settings` | `screens/Settings.tsx` | hardware, providers, models+ETA, skills, themes, about |
+| 16 | `tutor_chat` | `screens/Tutor.tsx` | M2 endpoints (later) |
 
-## 1. Build order (acceptance per item)
+**Fox sprite:** `fox_sprite_animations/code.html` is your canvas rig — port to
+`components/TeacherSprite.tsx` (frame canvases already vendored under
+`public/sprites/fox/`). State map unchanged (BUILD v1 §3).
 
-1. **Tokens + theme switch** — wire `themes/*.json` manifests → `data-theme`; Settings has
-   the theme gallery. Acceptance: swapping the manifest swaps every surface; nothing hard-codes a color.
-2. **Hintable** (`<Hintable settingId>`): hover/focus → tooltip (what/why) + teacher speech bubble.
-   Acceptance: keyboard focus fires it too; all Phase-0/settings options carry `hints.ts` entries.
-3. **Phase 0 Setup arc** (scripted, no model): intro beats → theme pick → guided setup with
-   narration → calibration "test the engine". Acceptance: cold open plays <60s, skippable.
-4. **Library** — lesson cards + empty state. Acceptance: empty state teaches the loop in one glance.
-5. **Intake** — dropzone (files/PPTX/PDF/images), YouTube/video URL box, web URL box, topic-mode
-   request; extraction cards w/ status + needsOcf chip. Acceptance: mixed-batch failures visible per file.
-6. **Now (jobs)** — job cards: phase, progress ring, scenes n/total, tok/s, ETA countdown, cancel.
-   Acceptance: "next module being prepared" is a designed state, not a spinner.
-7. **Plan review** — module map from the outline (editable order/skip). Acceptance: per-module ETA chips.
-8. **Player** — the centerpiece: `<TeacherSprite>` stage-left + scene canvas + scene rail +
-   player chrome. Acceptance: quiz correct/incorrect verdicts; reduced-motion pass.
-9. **QuizScene** — build FIRST among player pieces (highest risk): DSL `QuizContent`, exact-match,
-   Kev verdicts with the "review yourself" threshold state, exit-ticket recap. 
-10. **VideoScene** — clip + transcript sync + teacher commentary + check-for-understanding.
-11. **Settings** — hardware panel, providers (add/remove, key in, slots), models + ETA table,
-    skills list, about/licenses.
+## 2. Tokens — already shipped, don't re-invent
 
-## 2. Tokens (Midnight Loft)
+`src/tokens.css` = your design system 1:1 (fox `#D95D24`, sage `#648F7B`, honey
+`#FDC57E`, full light+dark scales, gutters, radii, motion). Tailwind v4 usage:
+`bg-light-surface-container dark:bg-dark-surface-container-low`,
+`text-gutter-md` padding, `font-display/body/mono`, `dur-state/dur-slide`,
+`ease-slide`. Dark mode is class-based (`<html class="dark">`, default dark).
+Your mockups' Tailwind-CDN class names port **as-is**.
 
-```
-bg #17141f · surface #1f1b2b · surface-2 #272134 · border #322b45
-text #f0e9dd · text-dim #a89fb4 · accent #ffb84d · accent-soft #ffb84d24
-violet #8b7cf6 · ok #45d483 · warn #f5b94a · danger #f26d6d · paper #f3e9d7
-viz #8b7cf6 #45d483 #f5b94a #5ac8fa
-fonts: Inter (UI) · Literata (lesson reading) · JetBrains Mono (gauges/code/equations)
-radii 8/12/18 · shadow 0 8px 24px #0006 · rail 64 · titlebar 40
-motion: fast .12 · base .20 · scene .36 · moment .60 · easeOut (.16,1,.3,1) · spring 340/26
-grain: 5% noise overlay on cards · cork-dot pattern behind slides
-```
+## 3. Shell constants (from your design)
 
-## 3. TeacherSprite (your fox, on the stage)
+36px title bar (custom, draggable) · 220px side rail (collapsible) · 1280px+
+primary viewport · 8px spacing base · page margins 24–32px. (Supersedes the
+earlier 40/64 spec in ui-spec §2 — yours wins.)
 
-- Source rig: `apps/web/public/sprite/teacher.html` — 11 states as 4×2 frame grids.
-- State map (engine `TeacherEvent` → rig state): speech→happy · point/hint/spotlight→pointing ·
-  ask/think→thinking · celebrate→celebrating/congratulating · encourage→disappointed/sad ·
-  effect→pissed (sparingly) · long-idle→sleep · milestone→shouting · default→idle (auto-return).
-- Stage: left third, on a small rug platform; steps INTO frame at module open, OUT for video.
-- Cursor tracking: head/eye follow during explanations (cheapest aliveness). Ambient: finger-drum,
-  content reactions ("ooh, a clamper — these guys bite"), "hellooo?" on idle.
-- Step 8 with me: wire the event stream; theme retint (rig orange #fb923c → accent token).
+## 4. Self-hosted assets (zero network, done)
 
-## 4. Data contracts (build against these now)
+- Fonts: fontsource (Fredoka, Source Sans 3, Source Code Pro) bundled in-app
+- Icons: Material Symbols Outlined woff2 in `public/fonts/` + `src/material-symbols.css`
+- Fox sheets: `public/sprites/fox/*.png` (~10 MB)
 
-Engine (localhost:8781, dev proxy `/engine`):
-```
-GET  /health                  { success, status, version, step }
-GET  /api/config              { modelBaseUrl, modelName, contextLen, registry }
-                               registry: { providers:[{id,name,baseUrl,hasKey,models[]}], slots{chat,embeddings} }
-GET  /api/system/info         { gpu, vramGb, ramGb, cpu, cores }
-POST /api/model/probe         → { model, contextLen, tokPerSec, ttftMs, eta... }
-GET  /api/model/probe         → { cached, tokensPerScene }
-POST /api/providers           { id, name, baseUrl, apiKey?, models[] }  → registry (key never returned)
-```
+## 5. Remaining UI build order (unchanged priority)
 
-Tauri (`invoke("db_…")`, Step 3 — ready):
-```
-db_health · db_sweep_jobs · db_list_documents · db_add_document
-db_list_lessons · db_get_lesson · db_add_lesson · db_get_job · db_add_job · db_update_job
-db_set_progress · db_get_progress
-```
+1. Shell (titlebar+rail per your mockups) → 2. Hintable → 3. Setup arc 1-5 →
+4. Library → 5. NewClassroom (real upload endpoints live now) → 6. Now →
+7. Player + TeacherSprite + QuizScene → 8. VideoScene → 9. PlanReview → 10. Recap
+→ 11. Settings → 12. Tutor.
 
-DSL (`@openmaic/dsl`, boundary-safe): scenes are `slide | quiz | interactive | video`;
-lesson JSON = `{ id, title, description, dsl }`; player renders `dsl`.
-Renderer components (reuse, don't rebuild): `SlideCanvas`, `SlideElement`, effects
-`HighlightOverlay/SpotlightOverlay/LaserOverlay/ZoomWrapper`, `useSlideContext`.
-
-Coming in Step 4/6/7 (build the UI shape first, wire later):
-```
-POST /api/documents (bytes, X-Material-Filename) → { materialId, status, needsOcr, ... }
-GET/DELETE /api/documents/:id
-POST /api/generate { requirement, documentIds[] } → { jobId, pollUrl, eta }
-GET  /api/jobs/:id → JobSnapshot { status, step, modulesReady, modulesTotal,
-                                   scenesGenerated, totalScenes, etaSecondsRemaining,
-                                   tokPerSec, result{lessonId,url,warning}, error, retryable }
-```
-
-## 5. Type bullets (use `@learnsmith/core`, already defined)
-
-`DocumentRecord` `LessonSummary` `JobSnapshot` `TeacherEvent` `SettingHint` `SystemInfo`
-`ModelProbe` — add UI-only types in `apps/web/src/types.ts`.
-
-## 6. Dev loop
-
-```bash
-pnpm dev:engine        # 8781 (model server must run: pinned flags in scripts/setup-tools.md §3)
-pnpm dev:web           # 5173
-pnpm desktop:tauri dev # native window (optional for UI work)
-```
-
-## 7. Open art decisions for you (your lane)
-
-1. Fox art style refs (the rig is currently neon-ish — retint to loft amber/violet?)
-2. Mascot concept (the tiny corner companion, §15) — same forest, smaller, simpler?
-3. Phase-0 intro script tone (your copy goes in `apps/web/src/content/onboarding.ts`)
-4. Scene "being prepared" visual (workbench? easel? chalk outline?)
-
-Don't wait on me for #1–#4 — they're yours; I need only the final tokens.
+Endpoints you can build against today: everything in the port table marked with
+a live route (documents/ingest/skills/teacher-events/config/probe/system-info)
+plus the 12 Tauri `db_*` commands. `POST /api/generate` + jobs arrive with my
+Steps 6-7 — build against the shape in the table, wire when it lands.
