@@ -1,4 +1,4 @@
-# LearnSmith — Local-First Learning Harness (Blueprint v3, post-review)
+# LearnSmith — Local-First Learning Harness (Blueprint v4, external-tools integrated)
 
 > **Objective:** A **desktop executable app** (not browser) that turns a user's own local
 > material — files, YouTube links, videos, photos, presentations, web pages — into studyable
@@ -18,6 +18,16 @@
 | New **multi-agent runtime + skills system** (`skills/*.md`, role agents, orchestrator) | "harness multiple AI agents... bundle in the skills the harness may use" |
 | New **ETA + model-advisor module** (hardware probe → measured tok/s → per-lesson estimate) | "give the user a time estimate based on the model on their computer" |
 | Storage moved to **rusqlite inside the Rust core** (TS facade over Tauri commands) | Tauri architecture; avoids better-sqlite3 in packaged app |
+
+## What changed from v3 (user-requested external tools)
+
+| Addition | Source (verified) | Integration |
+|----------|-------------------|-------------|
+| **Scrapling** web-fetch escalation | D4Vinci/Scrapling, 109k★, BSD-3 | Step 10 tier-2 fetcher (JS-rendered/anti-bot pages): Python sidecar, `page.markdown()` RAG-ready output; readability stays tier-1 |
+| **AirLLM** — oversized-model layer streaming | lyogavin/airllm, 44k★, Apache-2.0 ("2.8T inference, single 4GB GPU") | Optional inference mode in D16; ETA screen reports its (slow) measured tok/s honestly |
+| **Kev** — corrected: NOT a VRAM tool | jaredpalmer/kev, 10.6k★, Apache-2.0 | Calibrated decision models (0.8B/4B/9B/27B). Optional local classifier (quiz grading, orchestrator routing thresholds); **D17, pending owner decision** |
+| **Obscura** — self-hosted search | **Not found at jaredpalmer/obscura (404)** | Reserved search-sidecar slot (Step 10); needs the real repo link from owner before adoption; SearXNG remains the verified fallback |
+| **exo** — multi-device model cluster | exo-lab/exo 404'd this session | **Unverified** — re-verify at Step 1; optional "bigger than one machine" mode in D16 |
 
 ## What changed from v2 (adversarial review folded in)
 
@@ -55,6 +65,10 @@
 | D12 | git direct mode until `gh` installed (absent) | verified | — |
 | D13 | **Engine = Node sidecar** (`apps/engine`, bundled node binary via Tauri sidecar API), owns generation + agents + DB writes via localhost API; UI↔engine over `127.0.0.1` with ephemeral token | `@openmaic/generation` root barrel is `node:fs`-backed (Loader) → webview-unsafe (F6); sidecar also survives UI reloads and fixes stranded jobs (F7) | If a pure-webview path is ever needed, only the `./browser` subpath is importable — engine stays server-side regardless |
 | D14 | **Single dsl version enforced**: root `package.json` `pnpm.overrides["@openmaic/dsl"]="0.14.0"`; verified by `pnpm why @openmaic/dsl` (exactly one) | 0.x semver: `^0.13.1` excludes 0.14.0; dsl ships strict validators (`additionalProperties: false`) — cross-copy mismatch is rejection-class (F2) | — |
+| D15 | **Web fetching tiers**: (1) Rust reqwest + readability; (2) **Scrapling Python sidecar** for JS-rendered/Cloudflare pages; (3) optional self-hosted search sidecar (Obscura — link pending; SearXNG fallback) | "search the web" must survive the real web; Scrapling is the verified stealth/RAG-markdown tool | Tier-1 only = JS pages skipped |
+| D16 | **Bigger-than-VRAM inference strategy** (honest ladder): (a) **llama.cpp/Ollama partial GPU offload + layer split** (default — already how Ollama spills to RAM); (b) **AirLLM layer streaming** (verified) — 4GB-VRAM-class execution of 30–70B at single-digit tok/s; (c) **multi-device cluster** (exo-class — unverified, re-check Step 1) to pool a second machine; (d) quant ladder. Machine reality stays the floor: 15.4GB RAM ≈ ~14B Q4 class usable; anything larger is disk-streaming slow. | "I don't wanna limit the AI to my VRAM" — the truthful answer is layers stream or cluster, each with a measured tok/s the ETA screen shows before you commit | Switch mode in settings; revert to native Ollama any time |
+| D17 | **Kev decision models** (corrected understanding — calibrated classifiers, not inference accelerators): optional **Kev-0.8B** (runs on 4GB GPU, Apache-2.0) as local quiz-grader + orchestrator routing thresholds. **Pending owner decision.** | Calibrated probabilities where prompt YAML routing guesses | Feature-flagged off |
+| D18 | **Obscura**: repo 404 at `jaredpalmer/obscura` — owner to supply the link; slot reserved in Step 10; not adopted until verified | Don't build against an unverified repo | — |
 
 ## Import Boundary Rule (Step 0, enforced by lint/test)
 
@@ -68,6 +82,8 @@
 - whisper.cpp: `v1.9.6` (Nov 2026), Windows + CUDA builds ✓
 - ffmpeg: **already installed** (9.0.1 gyan essentials build) ✓ — but see D9 for the packaged build
 - npm verified: `@openmaic/dsl 0.14.0`, `@openmaic/generation 0.3.37`, `@openmaic/renderer 0.2.7`, `@openmaic/importer 0.3.1`, `unpdf 3.0.0`, `better-sqlite3 13.2.0` (bundled N-API prebuilds for win32-x64/Node 24 — no VS Build Tools), `sqlite-vec 0.1.9` (Windows prebuild via optionalDependencies), `@mozilla/readability 0.6.0`, `@electric-sql/pglite 0.6.3`
+- External tools verified this session: **Scrapling** (GitHub D4Vinci/Scrapling, 109k★, BSD-3, MCP server + `scrapling[fetchers]` + RAG markdown), **AirLLM** (lyogavin/airllm, 44k★, Apache-2.0), **Kev** (jaredpalmer/kev, 10.6k★, Apache-2.0 — decision models, NOT inference offload), yt-dlp 2026.12.06, whisper.cpp v1.9.6
+- Unverified / pending: **exo** (exo-lab/exo 404 this session — re-verify Step 1), **Obscura** (404 at jaredpalmer/obscura — owner to supply link)
 
 ## Environment Assumptions (revised per F3)
 
@@ -100,9 +116,9 @@ Parallel lanes: 2, 3, 4, 5 after 0/1. Then serial 6→7→8, with 9, 10, 11 para
 **Exit:** empty Tauri window runs; override rule green.
 
 ### Step 1 — Toolchain bring-up (documented + scripted)
-**Brief:** `scripts/setup-tools.md` + `scripts/fetch-sidecars.mjs`: pin yt-dlp EXE, **ffmpeg LGPL build** (D9), whisper.cpp Windows binary + GGML model (`ggml-small.en-q5_1` default, configurable), Ollama check + `ollama pull qwen3:8b` guidance. Sidecars → `apps/desktop/binaries/` (gitignored; `THIRD_PARTY_LICENSES` per tool, started here).
-**Verify:** script downloads all; pinned paths run (`yt-dlp --version`, whisper-cli); Ollama answers a test completion **and `/api/show` reports `context_length=16384`** (else README warning shown).
-**Exit:** every external tool present, version-pinned, license-documented.
+**Brief:** `scripts/setup-tools.md` + `scripts/fetch-sidecars.mjs`: pin yt-dlp EXE, **ffmpeg LGPL build** (D9), whisper.cpp Windows binary + GGML model (`ggml-small.en-q5_1` default, configurable), Ollama check + `ollama pull qwen3:8b` guidance, **Python 3.12 sandbox (`python -m venv tools/venv`) + `pip install "scrapling[fetchers]"`** (D15 tier-2), optional **AirLLM** (D16b) and optional **Kev-0.8B** (D17, pending owner go). Sidecars → `apps/desktop/binaries/` (gitignored; `THIRD_PARTY_LICENSES` per tool, started here). First task: **re-verify exo** (D16c) — clone/check; if dead, drop the cluster mode with a plan note.
+**Verify:** script downloads all; pinned paths run (`yt-dlp --version`, whisper-cli, `python -c "import scrapling"`); Ollama answers a test completion **and `/api/show` reports `context_length=16384`** (else README warning shown); exo verdict recorded.
+**Exit:** every external tool present, version-pinned, license-documented; exo decided in-or-out.
 
 ### Step 2 — Engine core: model client + AICallFn adapter + speed probe
 **Brief:** `apps/engine`: OpenAI-compatible fetch client (baseUrl/model/context from env `LEARNSMITH_MODEL_*`); `generateJson` with bounded retry + `parseJsonResponse` (from `@openmaic/generation/browser`); `createLocalAICall(): AICallFn` (typed against generation's `AICallFn`); **throughput probe**: fixed 512-token ask, timed → tok/s + TTFT, cached by (model, quant, ctx) signature; ETA primitives from outline/scene counts. Preconditions for smokes stated: Ollama running + model pulled + ctx ≥ 8192.
@@ -141,13 +157,13 @@ Parallel lanes: 2, 3, 4, 5 after 0/1. Then serial 6→7→8, with 9, 10, 11 para
 **Exit:** a real lesson from a real file is studyable in the native app.
 
 ### Step 9 — ETA + model advisor screen
-**Brief:** Settings/Model screen: detected hardware (Rust: GPU name/VRAM, RAM, CPU), measured throughput per model (Step 2 probe, re-runnable), tokens-per-lesson estimate from generated outline → **ETA before job start** + live re-estimate during run; recommendation ("6 GB VRAM → qwen3:8b Q4 @16K w/ offload; 4B for full-GPU 32K"). OLLAMA_CONTEXT_LENGTH check surfaced here if unset.
-**Verify:** ETA for a known 6-unit outline within ±30% of actual in one smoke run; hardware panel populated; missing-ctx warning renders.
+**Brief:** Settings/Model screen: detected hardware (Rust: GPU name/VRAM, RAM, CPU), **inference mode selector** (D16): native Ollama (full-GPU / partial-offload / heavy-offload), AirLLM disk-streaming (opt-in, warns "single-digit tok/s"), cluster (only if exo verified); measured throughput per (model × mode) (Step 2 probe, re-runnable), tokens-per-lesson estimate from generated outline → **ETA before job start** + live re-estimate during run; recommendation ("6 GB VRAM → qwen3:8b Q4 @16K w/ offload"). OLLAMA_CONTEXT_LENGTH check surfaced here if unset.
+**Verify:** ETA for a known 6-unit outline within ±30% of actual in one smoke run; hardware panel populated; missing-ctx warning renders; each enabled mode shows its own measured tok/s so the user picks with real numbers.
 **Exit:** ETA shown in UI and used in the job creation dialog.
 
 ### Step 10 — Web research agent (zero cost)
-**Brief:** `researcher` skill: `fetchPage` (Rust reqwest, bypasses webview CORS) + readability → cleaned text; optional SearXNG connector (configured instance list, 3s timeout, fail-soft to direct fetch); results stored as `Document`s with source URL + fetched-at; citations rendered in lessons and tutor answers.
-**Verify:** fetch a known article → cleaned text in doc store; dead-instance test falls back; only expected network egress is the fetched page itself.
+**Brief:** `researcher` skill: **tier 1** `fetchPage` (Rust reqwest + readability); **tier 2** Scrapling sidecar (`StealthyFetcher`/`Fetcher` + `page.markdown()`) for JS-rendered or Cloudflare-gated pages — classified per-URL, tier 2 opt-in per domain; **search**: reserved sidecar slot for self-hosted search (**Obscura — pending link, D18**; SearXNG verified fallback, instance list in config, 3s timeout, fail-soft). Results stored as `Document`s with source URL + fetched-at; citations rendered in lessons and tutor answers. Legal guardrail: robots-respecting crawl delay on tier 2, no login-walled content.
+**Verify:** fetch a known article (tier 1) and a known JS page (tier 2, Scrapling) → cleaned markdown in doc store; dead-search-instance test falls back; only expected network egress is the fetched pages themselves.
 **Exit:** lesson generation can incorporate web sources with citations.
 
 ### Step 11 — (M2) Tutor chat grounded in your documents
@@ -174,7 +190,10 @@ Parallel lanes: 2, 3, 4, 5 after 0/1. Then serial 6→7→8, with 9, 10, 11 para
 | renderer renders slides only; quiz is custom UI | named QuizScene deliverable in Step 8 |
 | `@openmaic/*` 0.x range drift creates duplicate dsl copies | D14 override + `pnpm why` verify |
 | sqlite-vec on Windows | prebuild verified (F12); Step 11 smoke-first, BM25 fallback |
+| "Bigger model than fits" wish | D16 ladder makes the cost explicit: offload = slower, AirLLM = single-digit tok/s, cluster = second machine; ETA screen shows before committing |
 | Scope creep (M2 into M1) | M2 isolated to Steps 10–11 after the lesson loop works |
+| Unverified repos (exo, Obscura) | exo re-verified Step 1 or dropped; Obscura not adopted until owner supplies the link |
+| Kev adoption without evidence | D17 stays opt-in until the owner says go; quiz grading has a local-rule fallback regardless |
 
 ## Verification Standard (every step)
 
