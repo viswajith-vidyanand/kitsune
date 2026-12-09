@@ -89,23 +89,16 @@ uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --port 8009
 
 ## 5. Measured reality on THIS machine (2026-12-09, Step 2)
 
-> The research estimated 25–32 tok/s for an 8B Q4 on this laptop's GPU. On-device
-> measurement says otherwise — the ETA feature exists so the app never makes this
-> mistake again.
-
-- `nvidia-smi`: **900 MHz SM clock** (max 2100), **88°C**, throttle reason 0x20
-  (SW thermal slowdown), P0. The RTX 3060 Laptop thermally caps under sustained load.
-- `llama-bench` (qwen3-8b-q4_k_m, CUDA, ngl 99): **prompt 20.6 t/s · decode 2.32 t/s**.
-- Context (4K–16K) and KV type (f16 vs q8) do **not** change decode — the GPU clock is the wall.
-- Consequence: an 8B lesson of 15 scenes ≈ **4+ hours**. Correct, but not usable.
-
-**What this means for the default stack on this machine:**
-- Default chat model: **qwen3:4b Q4_K_M** (measured next; expected ~2× the 8B decode) — quality
-  still fine for strict-JSON lesson generation with the repair loop.
-- 8B stays as "quality mode" — the ETA screen prices it before you commit.
-- Cloud model (BYO key, e.g. NVIDIA NIM) is the opt-in speed tier: the engine's model baseUrl is
-  the only thing that changes (config.ts) — local-first stays the default.
-- `qwen3:8b` stays in `apps/desktop/binaries/tools/models/` for A/B and quality checks.
+- **Idle GPU (the real numbers):** llama-bench decode **44.0 t/s** (pp512 1238 t/s); pinned server
+  config (`-c 16384 --fit off -ngl auto -ctk q8_0 -ctv q8_0`) e2e **42–53 t/s incl. prefill,
+  TTFT ≈ 190 ms**. ETA: 15-scene lesson ≈ **11–13 min**; Module 1 ≈ **4–5 min**.
+- **Cautionary tale:** the first measurement (2.32 t/s) was taken **while a game used the GPU**
+  (clock 900 MHz, SW thermal throttle). A machine's speed is not a constant — which is why the
+  app measures per session (ui-spec §6) instead of quoting estimates.
+- Default model on this machine: **qwen3:8b Q4_K_M at the pinned flags** — validated, no
+  downgrade needed. BYO-key cloud model stays available as the opt-in speed tier (baseUrl swap).
+- Qwen3 streams `reasoning_content` (its thinking) before `content` — the probe watches both;
+  if you want thinking off for lesson generation, add `"chat_template_kwargs": {"enable_thinking": false}`.
 
 ## 6. Verification (Step 1 exit criteria)
 

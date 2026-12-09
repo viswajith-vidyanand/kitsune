@@ -101,12 +101,14 @@ export async function measureThroughput(cfg: EngineConfig): Promise<ProbeResult>
           choices?: { delta?: { content?: string } }[];
           usage?: { completion_tokens?: number };
         };
-        if (chunk.choices?.[0]?.delta?.content) {
+        const delta = chunk.choices?.[0]?.delta as
+          | { content?: string | null; reasoning_content?: string | null }
+          | undefined;
+        // Qwen3 streams its "thinking" as reasoning_content; either counts as first token.
+        if (delta?.content || delta?.reasoning_content) {
           const now = Date.now();
           ttftMs ??= now - started;
           firstDeltaMs ??= now;
-          // count decoded tokens from text when usage is absent
-          if (!chunk.usage) completionTokens = Math.max(completionTokens, 0);
         }
         if (chunk.usage?.completion_tokens) completionTokens = chunk.usage.completion_tokens;
       } catch {

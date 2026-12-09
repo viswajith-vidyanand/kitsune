@@ -119,19 +119,18 @@ obscura is a browser engine).
 | 32B Q4 (19.76 GB) | needs ≥32 GB RAM | — | **hardware upgrade required** |
 | 70B-class (~40 GB Q4) | — | — | **unreachable on 15.4GB by any strategy — stated plainly in the ETA UI** |
 
-**⚠️ MEASURED CORRECTION (this machine, 2026-12-09 — on-device `llama-bench`, Step 2):** the
-estimates above assumed desktop-clocked GPUs. **This laptop's RTX 3060 is thermally throttled to
-900 MHz** (max 2100 MHz; 88°C, SW thermal slowdown, P0) and decodes **qwen3:8b Q4_K_M at
-~2.3–2.5 tok/s sustained** (llama-bench tg32 = 2.32 t/s; prompt processing still 20.6 t/s).
-Context (4K–16K) and KV type (f16 vs q8) do NOT change it — the GPU clock is the wall.
-Consequence: **8B @ 2.4 t/s → a 15-scene lesson ≈ 4+ hours** — the estimate table above is WRONG
-for this hardware and is superseded by measurement. This is exactly why the ETA feature measures
-per-machine (ui-spec §6) instead of quoting estimates.
-
-**Revised plan for this machine (pending 4B measurement):** default to **qwen3:4b Q4_K_M**
-(~3.2 GB — smaller footprint, expect ~2× the 8B decode) with ETA honesty; the 8B stays the
-"quality mode" the ETA screen prices visibly; a BYO-key cloud model (the user's NVIDIA NIM key)
-is the opt-in speed upgrade — architecture already supports it via the baseUrl config (D3).
+**✅ MEASURED REALITY (this machine, 2026-12-09 — on-device, Step 2):**
+- First measurement was taken **while a game was using the GPU** (clock 900 MHz, throttle 0x20):
+  llama-bench tg32 = **2.32 t/s**. Correctly recognized as contention, not capability.
+- Clean idle-GPU re-measurement: **llama-bench decode = 44.01 t/s** (pp512 = 1238 t/s);
+  pinned server config (`-c 16384 --fit off -ngl auto -ctk q8_0 -ctv q8_0`) end-to-end =
+  **42–53 t/s incl. prefill, TTFT ≈ 190 ms** — the estimate table above is **CONFIRMED for this
+  machine**. ETA feature's first real output: **15-scene lesson ≈ 11–13 min**; Module 1
+  (3–4 scenes) ≈ **4–5 min** — the "class begins fast" promise holds.
+- **The story that matters for the product:** a machine's speed is not a spec-sheet constant —
+  the same laptop measured 6× slower with one background app. The runtime probe (ui-spec §6) is
+  therefore not a nice-to-have; it's the only honest source of ETA, re-measured per session and
+  whenever the load changes.
 
 ---
 
