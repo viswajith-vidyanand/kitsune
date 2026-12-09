@@ -177,6 +177,33 @@ point and the spotlight agree), `think` (quiz asked → pondering), `celebrate` 
 
 **Asset contract (what the harness expects from you):** a manifest listing per state: frames (PNG sequence or atlas name), fps, loop flag, transition-in/blend (crossfade 120ms or cut), and anchor points for `point` targets.
 
+### INTEGRATED — the teacher's actual rig (owner-built, imported this session)
+
+The teacher is a **fox** with a canvas state machine, delivered as a self-contained playable page:
+`apps/web/public/sprite/teacher.html` (26 KB; open `http://localhost:5173/sprite/teacher.html` in dev to
+play it). 11 animation states, each a 4×2 frame grid — **sheets vendored locally** to
+`apps/web/public/sprites/fox/*.png` (~924–978 KB each, ~10 MB total; the original CDN URLs were
+ephemeral Google-Aida links — they are now zero-network).
+
+**State map (rig → TeacherEvent intent):**
+
+| Rig state | Engine events it serves |
+|---|---|
+| `idle` (hub) | default; auto-return after any state (`autoReturnToIdle`) |
+| `pointing` | `point`, `hint`, `spotlight` |
+| `thinking` | `think`, `ask` (question pending) |
+| `happy` | `speech`/narration beats (closest to a talk state) |
+| `celebrating`, `congratulating` | `celebrate` (correct answer / comeback-correct) |
+| `disappointed`, `sad` | `encourage` (wrong answer — joke lands before help) |
+| `pissed` | `effect` beat (sparingly — comedic, never on the learner) |
+| `sleep` | long idle / `check_in` ("hellooo?") |
+| `shouting` | reserved: milestone announcements |
+
+**Palette note (Step 8 with owner):** the rig's own orange `#fb923c`/green `#22c55e` sits close to the
+loft tokens (`--accent: #ffb84d`); final pass retints the rig to ride theme tokens so it survives
+theme swaps. **Gap to close in Step 8:** a dedicated `talk` state (narration cadence §13) — `happy`
+is the interim proxy.
+
 ## 10. VideoScene — embedded YouTube teaching segments
 
 Rendered when a module interleaves a video: stage clears to a 16:9 player for the clip's

@@ -1,0 +1,931 @@
+﻿<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fox Sprite Animations</title>
+  <style>
+    :root {
+      --bg: #0b0b0e;
+      --surface: #141419;
+      --surface-2: #1c1c24;
+      --border: #2a2a35;
+      --text: #f4f4f6;
+      --muted: #9ca3af;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      padding: 24px;
+      line-height: 1.4;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-group h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(249, 115, 22, 0.3);
+    }
+
+    .title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      appearance: none;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #252530;
+      border-color: #3f3f50;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #0b0b0e;
+      border-color: var(--accent);
+    }
+
+    .btn.primary:hover {
+      background: #fb923c;
+    }
+
+    .btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(249, 115, 22, 0.45);
+    }
+
+    .fps-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .fps-control input[type="range"] {
+      width: 84px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .fps-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      font-weight: 600;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .hub-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 760px) {
+      .hub-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .main-stage-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .main-stage {
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      aspect-ratio: 1 / 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .main-stage canvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .stage-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .state-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(20, 20, 25, 0.88);
+      border: 1px solid rgba(249, 115, 22, 0.4);
+      color: var(--accent);
+    }
+
+    .state-tag.is-idle {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: var(--green);
+    }
+
+    .frame-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(20, 20, 25, 0.85);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .transition-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .transition-readout strong {
+      color: var(--text);
+    }
+
+    .hub-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hub-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hub-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .hub-header p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hub-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .state-graph {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hub-node-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hub-pill {
+      appearance: none;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+
+    .hub-pill.active {
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
+    }
+
+    .hub-connector {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.45), var(--border));
+    }
+
+    .hub-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .state-buttons {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+    }
+
+    .state-btn {
+      appearance: none;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .state-btn:hover {
+      border-color: rgba(249, 115, 22, 0.55);
+      background: #22222c;
+    }
+
+    .state-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .state-btn.queued {
+      border-color: rgba(249, 115, 22, 0.5);
+      border-style: dashed;
+    }
+
+    .state-btn .f-count {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .state-btn.active .f-count {
+      color: var(--accent);
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s;
+    }
+
+    .card:hover {
+      border-color: #3f3f50;
+    }
+
+    .card.is-active-card {
+      border-color: var(--accent);
+    }
+
+    .stage {
+      background: #000000;
+      aspect-ratio: 1 / 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage canvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .stage .frame-pill {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+
+    .hub-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .card-body {
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .card-frames {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .card-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .mini-btn:hover {
+      color: var(--text);
+      border-color: #3f3f50;
+    }
+
+    .strip-preview {
+      display: none;
+      background: #000000;
+      border-top: 1px solid var(--border);
+      padding: 6px;
+    }
+
+    body.show-strips .strip-preview {
+      display: block;
+    }
+
+    .strip-preview img {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: pixelated;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-group">
+      <h1>
+        Fox Sprite Animations
+        <span class="badge">11 States Â· 88 Frames (8f each)</span>
+      </h1>
+      <p>Every animation transitions frame-by-frame from standing Idle into the pose and back to standing</p>
+    </div>
+
+    <div class="controls">
+      <button id="toggleAllBtn" class="btn primary">Pause All</button>
+      <div class="fps-control">
+        <span>Speed</span>
+        <input id="fpsSlider" type="range" min="2" max="16" value="8">
+        <span id="fpsLabel" class="fps-value">8 FPS</span>
+      </div>
+      <button id="toggleStripsBtn" class="btn">Show Sprite Strips</button>
+    </div>
+  </div>
+
+  <section class="hub-panel">
+    <div class="main-stage-wrap">
+      <div class="main-stage">
+        <canvas id="mainCanvas" width="280" height="280"></canvas>
+        <div class="stage-overlay-top">
+          <span id="mainStateTag" class="state-tag is-idle">Idle</span>
+          <span id="mainFramePill" class="frame-pill">1/4</span>
+        </div>
+      </div>
+      <div class="transition-readout">
+        <span id="transitionText"><strong>Idle</strong> (Stand &amp; Blink)</span>
+        <span id="queueCount">Ready</span>
+      </div>
+    </div>
+
+    <div class="hub-controls">
+      <div class="hub-header">
+        <div>
+          <h2>Connected State Machine</h2>
+          <p>Each state plays its physical wind-up from standing, performs the action, and returns to standing Idle.</p>
+        </div>
+        <div class="hub-actions">
+          <button id="returnModeBtn" class="btn active">Auto-Return to Idle: ON</button>
+          <button id="playChainBtn" class="btn">Play All in Sequence</button>
+        </div>
+      </div>
+
+      <div class="state-graph">
+        <div class="hub-node-row">
+          <button id="idleHubBtn" class="hub-pill active">â— Idle (Stand &amp; Blink)</button>
+          <div class="hub-connector"></div>
+          <span class="hub-note">Physical pose-to-pose transitions</span>
+        </div>
+        <div id="stateButtons" class="state-buttons"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-label">Individual Animation Cycles</div>
+  <div id="grid" class="grid"></div>
+
+  <script data-stitch-original-script="b55b7931fbe3e82c===../images/fox_stand_idle_strip.jpg|||6426ba5b756b0a13===../images/fox_idle_strip.jpg|||2d7015c1cf33c28d===../images/fox_thinking_strip.jpg|||ad3b3a9252c071d4===../images/fox_pointing_strip.jpg|||c63d3fb4e229ec52===../images/fox_shouting_strip.jpg|||2f0873b594366354===../images/fox_pissed_strip.jpg|||051399f075c74e85===../images/fox_congratulating_strip.jpg|||532d858fc7944100===../images/fox_celebrating_strip.jpg|||c3c642e4b0cc7c4f===../images/fox_happy_strip.jpg|||0aed1d8f0635ec6f===../images/fox_sad_strip.jpg|||d7cf772f51e1d6dd===../images/fox_disappointed_strip.jpg">
+    // Uniform 4x2 (8-frame) grid rects for all 11 animations
+    const grid4x2 = () => [
+      [0.00, 0.03, 0.25, 0.49],
+      [0.25, 0.03, 0.25, 0.49],
+      [0.50, 0.03, 0.25, 0.49],
+      [0.75, 0.03, 0.25, 0.49],
+      [0.00, 0.50, 0.25, 0.49],
+      [0.25, 0.50, 0.25, 0.49],
+      [0.50, 0.50, 0.25, 0.49],
+      [0.75, 0.50, 0.25, 0.49]
+    ];
+
+    const ANIMATIONS = [
+      { id: "idle", title: "Idle", isHub: true, desc: "Breathing, blinking & ear twitch (Hub)", src: "/sprites/fox/idle.png", rects: grid4x2() },
+      { id: "sleep", title: "Sleep", desc: "Yawns, curls up, sleeps, wakes & stands", src: "/sprites/fox/sleep.png", rects: grid4x2() },
+      { id: "thinking", title: "Thinking", desc: "Sits down, thinks w/ ?, stands up", src: "/sprites/fox/thinking.png", rects: grid4x2() },
+      { id: "pointing", title: "Pointing", desc: "Turns, points at chart, returns", src: "/sprites/fox/pointing.png", rects: grid4x2() },
+      { id: "shouting", title: "Shouting", desc: "Lifts megaphone, shouts, lowers", src: "/sprites/fox/shouting.png", rects: grid4x2() },
+      { id: "pissed", title: "Pissed", desc: "Tenses, shakes w/ steam, calms", src: "/sprites/fox/pissed.png", rects: grid4x2() },
+      { id: "congratulating", title: "Congratulating", desc: "Presents star certificate & sparkles", src: "/sprites/fox/congratulating.png", rects: grid4x2() },
+      { id: "celebrating", title: "Celebrating", desc: "Crouches, jumps w/ confetti, lands", src: "/sprites/fox/celebrating.png", rects: grid4x2() },
+      { id: "happy", title: "Happy", desc: "Sits w/ heart & tail wag, stands up", src: "/sprites/fox/happy.png", rects: grid4x2() },
+      { id: "sad", title: "Sad", desc: "Sinks crying, wipes eyes & stands", src: "/sprites/fox/sad.png", rects: grid4x2() },
+      { id: "disappointed", title: "Disappointed", desc: "Sighs, slumps w/ swirl, stands up", src: "/sprites/fox/disappointed.png", rects: grid4x2() }
+    ];
+
+    let globalPlaying = true;
+    let fps = 8;
+    let lastTick = performance.now();
+    let autoReturnToIdle = true;
+
+    const grid = document.getElementById("grid");
+    const stateButtonsEl = document.getElementById("stateButtons");
+    const toggleAllBtn = document.getElementById("toggleAllBtn");
+    const fpsSlider = document.getElementById("fpsSlider");
+    const fpsLabel = document.getElementById("fpsLabel");
+    const toggleStripsBtn = document.getElementById("toggleStripsBtn");
+    const returnModeBtn = document.getElementById("returnModeBtn");
+    const playChainBtn = document.getElementById("playChainBtn");
+    const idleHubBtn = document.getElementById("idleHubBtn");
+
+    const mainCanvas = document.getElementById("mainCanvas");
+    const mainCtx = mainCanvas.getContext("2d");
+    const mainStateTag = document.getElementById("mainStateTag");
+    const mainFramePill = document.getElementById("mainFramePill");
+    const transitionText = document.getElementById("transitionText");
+    const queueCount = document.getElementById("queueCount");
+
+    const state = ANIMATIONS.map((anim) => {
+      const frames = anim.rects.length;
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const stage = document.createElement("div");
+      stage.className = "stage";
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 220;
+      canvas.height = 220;
+
+      const pill = document.createElement("div");
+      pill.className = "frame-pill";
+      pill.textContent = `1/${frames}`;
+
+      stage.appendChild(canvas);
+      if (anim.isHub) {
+        const hubBadge = document.createElement("div");
+        hubBadge.className = "hub-badge";
+        hubBadge.textContent = "Hub";
+        stage.appendChild(hubBadge);
+      }
+      stage.appendChild(pill);
+
+      const body = document.createElement("div");
+      body.className = "card-body";
+
+      const top = document.createElement("div");
+      top.className = "card-top";
+      top.innerHTML = `<span class="card-title">${anim.title}</span><span class="card-frames">${frames}f</span>`;
+
+      const desc = document.createElement("div");
+      desc.className = "card-desc";
+      desc.textContent = anim.desc;
+
+      const actions = document.createElement("div");
+      actions.className = "card-actions";
+
+      const playBtn = document.createElement("button");
+      playBtn.className = "mini-btn";
+      playBtn.textContent = "Pause";
+
+      const stepBtn = document.createElement("button");
+      stepBtn.className = "mini-btn";
+      stepBtn.textContent = "Step +1";
+
+      const triggerBtn = document.createElement("button");
+      triggerBtn.className = "mini-btn";
+      triggerBtn.textContent = anim.isHub ? "Focus" : "Trigger";
+
+      actions.appendChild(playBtn);
+      actions.appendChild(stepBtn);
+      actions.appendChild(triggerBtn);
+
+      body.appendChild(top);
+      body.appendChild(desc);
+      body.appendChild(actions);
+
+      const stripDiv = document.createElement("div");
+      stripDiv.className = "strip-preview";
+      const stripImg = document.createElement("img");
+      stripImg.src = anim.src;
+      stripImg.alt = `${anim.title} sprite strip`;
+      stripDiv.appendChild(stripImg);
+
+      card.appendChild(stage);
+      card.appendChild(body);
+      card.appendChild(stripDiv);
+      grid.appendChild(card);
+
+      const img = new Image();
+      img.src = anim.src;
+
+      const item = {
+        ...anim,
+        frames,
+        card,
+        canvas,
+        ctx: canvas.getContext("2d"),
+        pill,
+        playBtn,
+        img,
+        frame: 0,
+        playing: true,
+        loaded: false,
+        stateBtn: null
+      };
+
+      img.onload = () => {
+        item.loaded = true;
+        drawFrame(item);
+        if (machine.currentId === item.id) {
+          drawMainStage();
+        }
+      };
+
+      playBtn.addEventListener("click", () => {
+        item.playing = !item.playing;
+        playBtn.textContent = item.playing ? "Pause" : "Play";
+      });
+
+      stepBtn.addEventListener("click", () => {
+        item.playing = false;
+        playBtn.textContent = "Play";
+        item.frame = (item.frame + 1) % item.frames;
+        drawFrame(item);
+      });
+
+      triggerBtn.addEventListener("click", () => {
+        triggerState(item.id);
+      });
+
+      if (!anim.isHub) {
+        const sBtn = document.createElement("button");
+        sBtn.className = "state-btn";
+        sBtn.innerHTML = `<span>${anim.title}</span><span class="f-count">${frames}f</span>`;
+        sBtn.addEventListener("click", () => triggerState(item.id));
+        stateButtonsEl.appendChild(sBtn);
+        item.stateBtn = sBtn;
+      }
+
+      return item;
+    });
+
+    const byId = Object.fromEntries(state.map((s) => [s.id, s]));
+
+    const machine = {
+      currentId: "idle",
+      prevId: "idle",
+      frame: 0,
+      queue: []
+    };
+
+    function triggerState(targetId) {
+      if (targetId === "idle") {
+        machine.queue = [];
+        transitionTo("idle");
+        return;
+      }
+
+      if (machine.currentId === "idle") {
+        transitionTo(targetId);
+      } else if (machine.currentId !== targetId) {
+        machine.queue.push(targetId);
+        updateUI();
+      } else {
+        machine.frame = 0;
+        drawMainStage();
+      }
+    }
+
+    function transitionTo(nextId) {
+      machine.prevId = machine.currentId;
+      machine.currentId = nextId;
+      machine.frame = 0;
+      updateUI();
+      drawMainStage();
+    }
+
+    function updateUI() {
+      const cur = byId[machine.currentId];
+
+      mainStateTag.textContent = cur.title;
+      mainStateTag.classList.toggle("is-idle", cur.id === "idle");
+      idleHubBtn.classList.toggle("active", cur.id === "idle");
+
+      if (cur.id === "idle") {
+        transitionText.innerHTML = `<strong>Idle</strong> (Stand &amp; Blink)`;
+      } else {
+        transitionText.innerHTML = `Idle â†’ <strong>${cur.title}</strong> â†’ Idle`;
+      }
+
+      queueCount.textContent = machine.queue.length > 0
+        ? `Queued: ${machine.queue.length}`
+        : (autoReturnToIdle && cur.id !== "idle" ? "â†’ Idle" : "Looping");
+
+      for (const item of state) {
+        item.card.classList.toggle("is-active-card", item.id === cur.id);
+        if (item.stateBtn) {
+          item.stateBtn.classList.toggle("active", item.id === cur.id);
+          item.stateBtn.classList.toggle("queued", machine.queue.includes(item.id));
+        }
+      }
+    }
+
+    function drawCell(ctx, canvas, item, frameIndex) {
+      if (!item || !item.loaded) return;
+      const [rx, ry, rw, rh] = item.rects[frameIndex];
+      const sx = rx * item.img.width;
+      const sy = ry * item.img.height;
+      const sw = rw * item.img.width;
+      const sh = rh * item.img.height;
+
+      const scale = Math.min(canvas.width / sw, canvas.height / sh) * 0.92;
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const dx = (canvas.width - dw) / 2;
+      const dy = (canvas.height - dh) / 2;
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(item.img, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
+
+    function drawFrame(item) {
+      const { ctx, canvas, frames, frame, pill } = item;
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      pill.textContent = `${frame + 1}/${frames}`;
+      drawCell(ctx, canvas, item, frame);
+    }
+
+    function drawMainStage() {
+      const cur = byId[machine.currentId];
+      mainCtx.fillStyle = "#000000";
+      mainCtx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+      mainFramePill.textContent = `${machine.frame + 1}/${cur.frames}`;
+      drawCell(mainCtx, mainCanvas, cur, machine.frame);
+    }
+
+    function loop(now) {
+      const interval = 1000 / fps;
+      if (now - lastTick >= interval) {
+        lastTick = now;
+
+        for (const item of state) {
+          if (globalPlaying && item.playing && item.loaded) {
+            item.frame = (item.frame + 1) % item.frames;
+            drawFrame(item);
+          }
+        }
+
+        if (globalPlaying) {
+          const cur = byId[machine.currentId];
+          if (cur && cur.loaded) {
+            if (machine.frame + 1 < cur.frames) {
+              machine.frame++;
+            } else {
+              if (machine.queue.length > 0) {
+                const nextId = machine.queue.shift();
+                transitionTo(nextId);
+                return requestAnimationFrame(loop);
+              } else if (autoReturnToIdle && cur.id !== "idle") {
+                transitionTo("idle");
+                return requestAnimationFrame(loop);
+              } else {
+                machine.frame = 0;
+              }
+            }
+            drawMainStage();
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    idleHubBtn.addEventListener("click", () => triggerState("idle"));
+
+    returnModeBtn.addEventListener("click", () => {
+      autoReturnToIdle = !autoReturnToIdle;
+      returnModeBtn.classList.toggle("active", autoReturnToIdle);
+      returnModeBtn.textContent = `Auto-Return to Idle: ${autoReturnToIdle ? "ON" : "OFF"}`;
+      updateUI();
+    });
+
+    playChainBtn.addEventListener("click", () => {
+      const actions = ANIMATIONS.filter((a) => !a.isHub).map((a) => a.id);
+      machine.queue = [...actions];
+      if (machine.currentId !== "idle") {
+        transitionTo("idle");
+      } else if (machine.queue.length > 0) {
+        transitionTo(machine.queue.shift());
+      }
+    });
+
+    toggleAllBtn.addEventListener("click", () => {
+      globalPlaying = !globalPlaying;
+      toggleAllBtn.textContent = globalPlaying ? "Pause All" : "Play All";
+      toggleAllBtn.classList.toggle("primary", globalPlaying);
+    });
+
+    fpsSlider.addEventListener("input", (e) => {
+      fps = Number(e.target.value);
+      fpsLabel.textContent = `${fps} FPS`;
+    });
+
+    toggleStripsBtn.addEventListener("click", () => {
+      const active = document.body.classList.toggle("show-strips");
+      toggleStripsBtn.classList.toggle("active", active);
+      toggleStripsBtn.textContent = active ? "Hide Sprite Strips" : "Show Sprite Strips";
+    });
+
+    updateUI();
+    requestAnimationFrame(loop);
+  </script>
+
+
+</body></html>
