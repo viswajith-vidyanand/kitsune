@@ -9,6 +9,11 @@ import { promisify } from "node:util";
 import type { EngineConfig, Provider } from "./config.js";
 import { loadProviders, publicRegistry, saveProviders } from "./config.js";
 import { cachedProbe, measureThroughput, formatEta, estimateLessonEtaSeconds, TOKENS_PER_SCENE } from "./model/probe.js";
+import { ingestFile, supportedFormats } from "./ingest/registry.js";
+import { failed } from "./ingest/types.js";
+import { ingestMediaUrl, isMediaUrl } from "./ingest/media.js";
+import { ingestWebPage } from "./ingest/web.js";
+import { openDb, type EngineStorage } from "./storage.js";
 import { createLogger } from "./log.js";
 
 const execFileAsync = promisify(execFile);
@@ -48,12 +53,81 @@ async function systemInfo() {
   };
 }
 
-export function createEngine(cfg: EngineConfig) {
+export function createEngine(cfg: EngineConfig, storage: EngineStorage = openDb()) {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${cfg.port}`);
     try {
       if (url.pathname === "/health") {
         json(res, 200, { success: true, status: "ok", version: "0.1.0", step: 2 });
+        return;
+      }
+      // ── documents (Step 4) ───────────────────────────────────────────────────────
+      if (url.pathname === "/api/formats") {
+        json(res, 200, { formats: supportedFormats() });
+        return;
+      }
+      if (url.pathname === "/api/documents" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as {
+          filename: string;
+          mime: string;
+          bytesBase64: string;
+          sourceUrl?: string;
+        };
+        const bytes = Uint8Array.from(Buffer.from(body.bytesBase64, "base64"));
+        const result = await ingestFile({
+          filename: body.filename,
+          mime: body.mime,
+          bytes,
+          sourceUrl: body.sourceUrl
+        });
+        storage.documents.add({
+          id: result.id,
+          originalName: result.originalName,
+          bytes: result.bytes,
+          mime: result.mime,
+          status: result.status,
+          needsOcr: result.needsOcr ? 1 : 0,
+          pages: result.pages ?? null,
+          images: result.images ?? null,
+          textChars: result.textChars ?? null,
+          error: result.error ?? null,
+          sourceUrl: result.sourceUrl ?? null
+        });
+        json(res, result.status === "failed" ? 422 : 201, result);
+        return;
+      }
+      if (url.pathname === "/api/documents" && req.method === "GET") {
+        json(res, 200, { documents: storage.documents.list() });
+        return;
+      }
+      const docMatch = url.pathname.match(/^\/api\/documents\/([\w-]+)$/);
+      if (docMatch && req.method === "DELETE") {
+        const id = docMatch[1]!;
+        storage.documents.delete(id);
+        json(res, 200, { materialId: id, deleted: true });
+        return;
+      }
+      if (url.pathname === "/api/ingest/link" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as { url: string };
+        const result = isMediaUrl(body.url)
+          ? await ingestMediaUrl(body.url).catch((e) =>
+              failed(body.url, "video/youtube", 0, String(e))
+            )
+          : await ingestWebPage(body.url);
+        storage.documents.add({
+          id: result.id,
+          originalName: result.originalName,
+          bytes: result.bytes ?? 0,
+          mime: result.mime,
+          status: result.status,
+          needsOcr: 0,
+          pages: result.pages ?? null,
+          images: result.images ?? null,
+          textChars: result.textChars ?? null,
+          error: result.error ?? null,
+          sourceUrl: result.sourceUrl ?? null
+        });
+        json(res, result.status === "failed" ? 422 : 201, result);
         return;
       }
       if (url.pathname === "/api/config") {
