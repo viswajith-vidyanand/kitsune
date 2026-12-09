@@ -269,3 +269,39 @@ these at module plan time so *the plan itself* adapts (weak topics get earlier s
 - Milestones celebrate *with* you, not at you.
 - Sound: OFF by default; later optional Kokoro narration + subtle SFX (settings toggle).
 - Everything respects §3 motion tokens; reduced-motion = static poses + crossfades only.
+
+---
+
+## 15. Sprite roster + load reality (owner question)
+
+**Verdict: one full teacher sprite + one tiny ambient mascot. Two *full* characters = too much.**
+
+- **Load reality:** sprite animation is browser canvas work — it does **not** touch the llama.cpp /
+  whisper budgets that actually govern this app. A second *full* character costs you **art
+  production** (you're drawing two characters × 6–10 states) and **attention** (two voices compete
+  while the learner is trying to think) — not hardware.
+- **The cheap win:** the teacher gets the full behavior state machine (§13). The mascot gets ~10
+  frames total: 3-frame idle, blink, 2 reactions (nudge on streak, flinch on wrong answer), and
+  lives in the corner / on library cards as branding. Nearly zero draw cost, adds life, steals no focus.
+
+## 16. Visual direction proposals (owner to pick)
+
+**A. "Midnight Study Loft" — RECOMMENDED.** Warm dark, not cold: base `#17141F` (deep indigo-brown),
+paper-cream `#F3E9D7` for slide surfaces like notes pinned to a corkboard, accent lamp-amber
+`#FFB84D` + chalk-violet `#8B7CF6`; subtle paper-grain texture on cards; the teacher stands on a
+small rug/platform left-of-center like a friend at your desk; hand-drawn marker accents for
+whiteboard scribbles and highlights. Feels: 2am, warm lamp, lo-fi, focused, a little nostalgic.
+The tech side (tok/s, ETA, GPU chips) is deliberately **instrument-panel precise inside the cozy
+shell** — mono type, thin gauges — so the machine shows without breaking the mood.
+
+**B. "Neon Lab".** Dark tech: near-black + cyan/violet glow, glass panels, hairline grids; the
+ETA/tok/s panels become cockpit HUDs; sprite gets rim-light hologram treatment. Feels: capable,
+modern, cold. Risk: reads "developer tool", wrong for hour-long study sessions.
+
+**C. "Paper & Chalk" (light).** Cream board, chalk textures, hand-drawn everything; charming and
+distinct; but light-theme for long sessions + the instrument panels fight the paper aesthetic.
+
+**Why A:** the study loop is long and emotional (streaks, weak-spot reviews, comebacks) — warmth
+retains better than chrome, and your animation-rich UI will pop harder against a warm dark stage
+than against another developer-dark clone. B's instrument language survives inside A as the
+"machine room" (setup wizard, status chips) — cozy classroom, precise instruments.
