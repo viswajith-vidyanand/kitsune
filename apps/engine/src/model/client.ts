@@ -47,7 +47,10 @@ export async function chatCompletion(
   const doFetch = fetchImpl;
   const res = await doFetch(`${cfg.modelBaseUrl}/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {})
+    },
     signal: opts.signal,
     body: JSON.stringify({
       model: cfg.modelName,

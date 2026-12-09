@@ -6,7 +6,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { hostname, cpus, totalmem } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { EngineConfig } from "./config.js";
+import type { EngineConfig, Provider } from "./config.js";
+import { loadProviders, publicRegistry, saveProviders } from "./config.js";
 import { cachedProbe, measureThroughput, formatEta, estimateLessonEtaSeconds, TOKENS_PER_SCENE } from "./model/probe.js";
 import { createLogger } from "./log.js";
 
@@ -59,8 +60,18 @@ export function createEngine(cfg: EngineConfig) {
         json(res, 200, {
           modelBaseUrl: cfg.modelBaseUrl,
           modelName: cfg.modelName,
-          contextLen: cfg.contextLen
+          contextLen: cfg.contextLen,
+          registry: publicRegistry(await loadProviders())
         });
+        return;
+      }
+      if (url.pathname === "/api/providers" && req.method === "POST") {
+        // D22: user adds any OpenAI-compatible provider; key never leaves this file.
+        const body = JSON.parse(await readBody(req)) as Provider;
+        const reg = await loadProviders();
+        reg.providers = [...reg.providers.filter((p) => p.id !== body.id), body];
+        await saveProviders(reg);
+        json(res, 200, { ok: true, registry: publicRegistry(reg) });
         return;
       }
       if (url.pathname === "/api/system/info") {
