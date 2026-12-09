@@ -10,7 +10,9 @@ let store: EngineStorage;
 let dbPath: string;
 
 before(() => {
-  dbPath = process.env.LEARNSMITH_DB!;
+  // tests never touch the real app-data DB
+  dbPath = ":memory:";
+  process.env.LEARNSMITH_DB = dbPath;
   store = openDb(dbPath);
 });
 after(() => store.close());

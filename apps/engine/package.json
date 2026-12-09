@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@openmaic/generation": "0.3.37",
-    "better-sqlite3": "^13.2.0"
+    "better-sqlite3": "^13.2.0",
+    "unpdf": "^3.0.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
