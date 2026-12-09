@@ -76,48 +76,52 @@ export interface PlanDeps {
 export interface PlanResult {
   outline: Outline;
   scenes: number;
-  source: "oma" | "repair-fallback";
+  source: "planner" | "team" | "repair-fallback";
 }
 
-/** Plan an outline for a classroom. Never throws for model-shape problems — it degrades loudly. */
+/** Plan an outline for a classroom. Never throws for model-shape problems — it degrades loudly.
+ *
+ *  DEFAULT = "planner": one strict-JSON call with skills injected + repair (proven on
+ *  qwen3:8b — smoke:quality + smoke:plan). "team" = OMA runTeam across researcher/analyst/
+ *  planner; verified to construct and execute against the local server, but its task-graph
+ *  machinery stalls on 8B-class models (OMA's own docs admit no local model in the e2e
+ *  suite), so it's the opt-in mode for stronger models, not the default.
+ */
 export async function planOutline(opts: {
   requirement: string;
   docs: { name: string; text: string }[];
   skills: Skill[];
+  mode?: "planner" | "team";
 }): Promise<PlanResult> {
   const cfg = loadConfig();
   const goal = buildGoal(opts);
-  process.env.OPENAI_API_KEY ||= "local";
-  process.env.OPENAI_BASE_URL ||= cfg.modelBaseUrl;
+  const mode = opts.mode ?? "planner";
 
-  const oma = new OpenMultiAgent({
-    defaultProvider: "openai",
-    defaultModel: cfg.modelName,
-    egressPolicy: { mode: "offline" }
-  });
-  const team = oma.createTeam("lesson-planners", {
-    name: "lesson-planners",
-    agents: [
-      { name: "researcher", systemPrompt: "Find the facts in the materials that matter for this syllabus. Terse notes.", ...AGENT_BUDGETS },
-      { name: "analyst", systemPrompt: "Turn the notes into an exam-weighted teaching plan: what to derive, what to drill. Terse.", ...AGENT_BUDGETS },
-      {
-        name: "outline-planner",
-        systemPrompt: `${OUTLINE_INSTRUCTION}${skillSection(opts.skills)}`,
-        ...AGENT_BUDGETS
-      }
-    ],
-    sharedMemory: true
-  });
+  if (mode === "team") {
+    process.env.OPENAI_API_KEY ||= "local";
+    process.env.OPENAI_BASE_URL ||= cfg.modelBaseUrl;
+    const oma = new OpenMultiAgent({
+      defaultProvider: "openai",
+      defaultModel: cfg.modelName,
+      egressPolicy: { mode: "offline" }
+    });
+    const team = oma.createTeam("lesson-planners", {
+      name: "lesson-planners",
+      agents: [
+        { name: "researcher", systemPrompt: "Find the facts in the materials that matter for this syllabus. Terse notes.", ...AGENT_BUDGETS },
+        { name: "analyst", systemPrompt: "Turn the notes into an exam-weighted teaching plan: what to derive, what to drill. Terse.", ...AGENT_BUDGETS },
+        { name: "outline-planner", systemPrompt: `${OUTLINE_INSTRUCTION}${skillSection(opts.skills)}`, ...AGENT_BUDGETS }
+      ],
+      sharedMemory: true
+    });
+    await oma.runTeam(team, goal); // context for the planner below
+  }
 
+  // planner path (both modes): strict JSON, repair + one corrective retry
   try {
-    await oma.runTeam(team, goal);
-    // The planner's JSON is the deliverable; OMA's synthesis is prose, so the
-    // structured path re-asks through our repair-capable generator with the
-    // same goal + team context (small models: strict JSON on the FIRST try is
-    // the exception, not the rule — see smoke:quality).
     const { value } = await generateJson({ system: OUTLINE_INSTRUCTION, user: goal }, cfg);
     const outline = outlineSchema.parse(value);
-    return { outline, scenes: outline.modules.reduce((n, m) => n + m.scenes.length, 0), source: "oma" };
+    return { outline, scenes: outline.modules.reduce((n, m) => n + m.scenes.length, 0), source: mode };
   } catch (err) {
     try {
       const { value } = await generateJson(

@@ -4,6 +4,12 @@
 > against GitHub API / npm registry / live endpoints / official docs on 2026-12-09.
 > Research agents: 6 parallel sub-agent sweeps; this file is the synthesis.
 > Status: **RESEARCHING** — 2/6 subsystems settled (web-search, agent-runtime).
+
+**ON-DEVICE UPDATE (Step 5b, 2026-12-10):** OMA runs against local llama-server (short-circuit
+verified live), but its task-graph machinery stalls on qwen3:8B. Default outline path = the proven
+strict-JSON planner (skills injected, repair + corrective retry; live smoke: 4 modules × 4 scenes,
+exam-weighted, 139s). OMA `team` mode = opt-in for stronger models. Adopt OMA where proven; keep
+the surgical path where it isn't.
 > Rule: nothing enters the blueprint as adopted until it has a row here with evidence.
 
 ---

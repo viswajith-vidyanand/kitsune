@@ -28,7 +28,7 @@ export async function handlePlan(
   res: ServerResponse,
   ctx: PlanContext
 ): Promise<void> {
-  const body = JSON.parse(await readBody(req)) as { requirement: string; documentIds?: string[]; jobId?: string };
+  const body = JSON.parse(await readBody(req)) as { requirement: string; documentIds?: string[]; jobId?: string; mode?: "planner" | "team" };
   if (!body.requirement?.trim()) {
     json(res, 400, { success: false, error: "requirement is required" });
     return;
@@ -48,7 +48,7 @@ export async function handlePlan(
   }
 
   const { skills } = await loadSkills();
-  const result = await planOutline({ requirement: body.requirement, docs: withText, skills });
+  const result = await planOutline({ requirement: body.requirement, docs: withText, skills, mode: body.mode });
 
   const probe = await cachedProbe(ctx.cfg);
   const tokPerSec = probe?.tokPerSec ?? 0;

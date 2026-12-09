@@ -23,9 +23,11 @@ const started = Date.now();
 const res = await fetch(`${BASE}/api/plan`, {
   method: "POST",
   headers: { "content-type": "application/json" },
+  signal: AbortSignal.timeout(15 * 60 * 1000),
   body: JSON.stringify({
     requirement: "Teach me ECT281 Electronic Circuits for the KTU minor exam, all 4 modules, exam-focused",
-    documentIds: [doc.id]
+    documentIds: [doc.id],
+    mode: process.env.PLAN_MODE ?? "planner"
   })
 });
 const plan = await res.json();
