@@ -10,11 +10,19 @@
  */
 import { loadConfig } from "./config.js";
 import { createEngine } from "./routes.js";
+import { TeacherEventBus } from "./teacher/events.js";
+import { loadSkills } from "./skills.js";
 import { createLogger } from "./log.js";
 
 const log = createLogger("engine");
 const cfg = loadConfig();
+const bus = new TeacherEventBus();
 
-createEngine(cfg).listen(cfg.port, "127.0.0.1", () => {
+loadSkills().then(({ skills, errors }) => {
+  if (errors.length) log.warn("skill load errors", errors);
+  log.info(`skills loaded: ${skills.map((s) => s.id).join(", ") || "(none)"}`);
+});
+
+createEngine(cfg, undefined, bus).listen(cfg.port, "127.0.0.1", () => {
   log.info(`ready on http://127.0.0.1:${cfg.port} — model ${cfg.modelName} @ ${cfg.modelBaseUrl} (ctx ${cfg.contextLen})`);
 });

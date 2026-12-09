@@ -14,6 +14,8 @@ import { failed } from "./ingest/types.js";
 import { ingestMediaUrl, isMediaUrl } from "./ingest/media.js";
 import { ingestWebPage } from "./ingest/web.js";
 import { openDb, type EngineStorage } from "./storage.js";
+import { loadSkills } from "./skills.js";
+import { TeacherEventBus } from "./teacher/events.js";
 import { createLogger } from "./log.js";
 
 const execFileAsync = promisify(execFile);
@@ -53,7 +55,11 @@ async function systemInfo() {
   };
 }
 
-export function createEngine(cfg: EngineConfig, storage: EngineStorage = openDb()) {
+export function createEngine(
+  cfg: EngineConfig,
+  storage: EngineStorage = openDb(),
+  bus = new TeacherEventBus()
+) {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${cfg.port}`);
     try {
@@ -62,6 +68,25 @@ export function createEngine(cfg: EngineConfig, storage: EngineStorage = openDb(
         return;
       }
       // ── documents (Step 4) ───────────────────────────────────────────────────────
+      if (url.pathname === "/api/skills") {
+        const { skills, errors } = await loadSkills();
+        json(res, 200, { skills: skills.map((s) => ({ id: s.id, name: s.name, description: s.description })), errors });
+        return;
+      }
+      if (url.pathname === "/api/teacher/events") {
+        res.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+          connection: "keep-alive"
+        });
+        res.write(`data: ${JSON.stringify({ type: "ready", recent: bus.recent() })}\n\n`);
+        const off = bus.subscribe((e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+        req.on("close", () => {
+          off();
+          res.end();
+        });
+        return;
+      }
       if (url.pathname === "/api/formats") {
         json(res, 200, { formats: supportedFormats() });
         return;
