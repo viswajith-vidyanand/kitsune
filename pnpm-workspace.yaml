@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 12: settings live in pnpm-workspace.yaml (not package.json's pnpm field)
+allowBuilds:
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - "@openmaic/dsl@0.14.0"
+
+overrides:
+  "@openmaic/dsl": "0.14.0"

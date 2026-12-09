@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Step 0: core window defaults. shell sidecar + SQLite permissions arrive in Steps 1–3.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:default"]
+}

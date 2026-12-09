@@ -1,0 +1,34 @@
+{
+  "id": "midnight-loft",
+  "name": "Midnight Loft",
+  "description": "Warm dark study loft — default theme (ui-spec §16 A).",
+  "tokens": {
+    "bg": "#17141f",
+    "surface": "#1f1b2b",
+    "surface-2": "#272134",
+    "border": "#322b45",
+    "text": "#f0e9dd",
+    "text-dim": "#a89fb4",
+    "accent": "#ffb84d",
+    "violet": "#8b7cf6",
+    "ok": "#45d483",
+    "warn": "#f5b94a",
+    "danger": "#f26d6d",
+    "paper": "#f3e9d7"
+  },
+  "materials": {
+    "grain": "svg-noise",
+    "board": "cork-dots",
+    "textureOpacity": 0.05
+  },
+  "spriteTreatment": {
+    "paperTape": true,
+    "rimLight": false,
+    "glow": false
+  },
+  "motionOverrides": {
+    "durScene": 360,
+    "springStiffness": 340,
+    "springDamping": 26
+  }
+}

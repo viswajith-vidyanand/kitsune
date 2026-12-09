@@ -1,0 +1,22 @@
+{
+  "name": "learnsmith",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LearnSmith — local-first virtual classroom: your files, your model, an animated teacher, zero API cost.",
+  "license": "MIT",
+  "engines": { "node": ">=22.19.0" },
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm --filter @learnsmith/core build && pnpm --filter web build",
+    "typecheck": "pnpm -r typecheck",
+    "dev:web": "pnpm --filter web dev",
+    "dev:engine": "pnpm --filter @learnsmith/engine start",
+    "lint": "pnpm -r lint",
+    "desktop": "pnpm --filter desktop tauri"
+  },
+  "pnpm": {
+    "overrides": { "@openmaic/dsl": "0.14.0" },
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

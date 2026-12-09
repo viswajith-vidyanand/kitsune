@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  overflow: hidden; /* app shell, not a page */
+}
+
+.app-grid {
+  display: grid;
+  grid-template-rows: var(--titlebar-h) 1fr;
+  grid-template-columns: var(--rail-w) 1fr;
+  grid-template-areas: "titlebar titlebar" "rail content";
+  height: 100%;
+}
+
+.titlebar { grid-area: titlebar; }
+.rail { grid-area: rail; }
+.content { grid-area: content; overflow: auto; }
+
+/* the instrument panels live inside the cozy shell: mono, thin, precise */
+.gauge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background-image: var(--grain);
+  background-blend-mode: overlay;
+}
+
+.chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+}

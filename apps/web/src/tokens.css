@@ -1,0 +1,64 @@
+/*
+ * §3 + §17: every component reads tokens only. midnight-loft is the default
+ * theme manifest (themes/midnight-loft/theme.json mirrors these values).
+ * Later themes swap the [data-theme] block — no component may hard-code colors.
+ */
+
+:root,
+[data-theme="midnight-loft"] {
+  color-scheme: dark;
+
+  --bg: #17141f;
+  --surface: #1f1b2b;
+  --surface-2: #272134;
+  --border: #322b45;
+  --text: #f0e9dd;
+  --text-dim: #a89fb4;
+  --accent: #ffb84d;
+  --accent-soft: rgba(255, 184, 77, 0.14);
+  --violet: #8b7cf6;
+  --ok: #45d483;
+  --warn: #f5b94a;
+  --danger: #f26d6d;
+  --viz-1: #8b7cf6;
+  --viz-2: #45d483;
+  --viz-3: #f5b94a;
+  --viz-4: #5ac8fa;
+  --paper: #f3e9d7;
+
+  /* materials (A: warm paper grain, corkboard slides) */
+  --grain-opacity: 0.05;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  --board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Ccircle cx='1' cy='1' r='0.6' fill='%23ffffff' opacity='0.04'/%3E%3C/circle%3E%3C/svg%3E");
+
+  /* type */
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-read: "Literata", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* radii + elevation */
+  --r-control: 8px;
+  --r-card: 12px;
+  --r-modal: 18px;
+  --shadow-1: 0 8px 24px rgba(0, 0, 0, 0.4);
+
+  /* §3 motion tokens (theme-overridable) */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-scene: 360ms;
+  --dur-moment: 600ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* layout */
+  --rail-w: 64px;
+  --titlebar-h: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 1ms; --dur-base: 1ms; --dur-scene: 1ms; --dur-moment: 1ms; }
+}
+
+@media (prefers-color-scheme: light) {
+  /* §17: light scheme only *suggests*; a user-chosen theme always wins. */
+}

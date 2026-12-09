@@ -4,5 +4,8 @@ target/
 *.sqlite
 *.sqlite-*
 .env.local
+.env
 apps/desktop/binaries/
 .DS_Store
+*.log
+icon-src.png

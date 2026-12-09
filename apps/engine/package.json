@@ -1,0 +1,16 @@
+{
+  "name": "@learnsmith/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx watch src/index.ts",
+    "start:once": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.37",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  }
+}
