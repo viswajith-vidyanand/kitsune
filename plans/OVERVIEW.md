@@ -11,7 +11,7 @@ progress bar while the first lesson cooks.
 
 ## The app in phases
 
-- **Phase 0 — One-time setup:** hardware detected (GPU/VRAM/RAM), model + tools configured for *this* machine (llama.cpp server, embeddings, whisper, Kev), ETA calibration probe runs. While it configures, the app **teaches you what's possible** with playable micro-demos (a sample slide, a live question, a video segment, the sprite teacher doing its thing).
+- **Phase 0 — One-time setup:** the teacher sprite opens with a scripted intro (what the app is, what it can do — no model needed yet), you **pick your room** (theme), then guided setup where the teacher narrates every step and **every option explains itself on hover** (tooltip + the teacher's in-character line). Hardware detected, model + tools configured (llama.cpp, embeddings, whisper, Kev), ETA calibration runs as the "test the engine" finale, then playable micro-demos of what's possible.
 - **Phase 1 — Create a classroom:** name, level/depth, teaching style (editable skills). Sources: drop your PDFs/PPTX/notes/photos **or** tell it a topic and it researches (web + YouTube) itself.
 - **Phase 2 — The plan:** agents propose a module-by-module outline (you can tweak) with a per-module + total ETA computed from *your measured* tok/s.
 - **Phase 3 — Class begins fast:** only Module 1 is built first (a handful of scenes); the rest generate **in the background while you're already learning**. The teacher sprite opens the class. The wait — minutes, not hours — is spent inside the guided tour, not a blank screen.

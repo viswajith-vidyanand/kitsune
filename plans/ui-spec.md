@@ -139,12 +139,18 @@ Accessibility: keyboard full traversal, focus rings on `accent`, quiz operable b
 
 ```
 Phase 0 SETUP (once)     → Phase 1 CREATE → Phase 2 PLAN → Phase 3 CLASS BEGINS
-   one-time hardware/model config      sources (files or   module outline   Module 1 only
-   + "teach what's possible" tour      "find it for me")  review + ETA     ready in minutes;
-   (ui-spec §11 micro-demos)                                             rest builds in background
+   ① sprite intro (scripted)          sources (files or   module outline   Module 1 only
+   ② pick your room (theme)           "find it for me")  review + ETA     ready in minutes;
+   ③ guided setup w/ hover-hints                                      rest builds in background
+   ④ "teach what's possible" micro-demos
 Phase 4 TEACHING LOOP (module by module)                        → Phase 5 RECAP
    slides → interactive → live question → YouTube segment → understanding check → next module
 ```
+
+**Phase 0 order matters** (owner's design): the sprite teaches *first* — a cold-open intro where
+the teacher introduces itself and the app — **before** any configuration. Then the room, then
+setup with the teacher narrating alongside you. The intro is scripted/static (the model isn't
+configured yet — nothing may require it); once a model exists (M2) the teacher can improvise.
 
 Screen priority for the teaching loop: the **stage is the teacher** — TeacherSprite occupies the
 left third of the player; slide canvas right two-thirds; during questions the stage clears for the
@@ -189,6 +195,65 @@ While hardware/model setup runs, the wizard teaches through playable fixtures (a
 4. **"From your files" demo** — an intake card + extraction badge walkthrough.
 Each ≤20 seconds, skippable, then setup completion. This is the anti-waiting-room: the user learns
 the app *while* the first classroom's Module 1 builds.
+
+### The onboarding arc (owner's ordering — intro first, then guided setup)
+
+```
+① COLD OPEN (30–40s, fully scripted, no model needed)
+   The teacher introduces itself + what the app is. Short beats, each a micro-demo:
+   "I live here." → wave/idle showcase · "these are slides" → slide flies in ·
+   "I ask questions" → scripted quiz verdict · "video? sure" → 20s clip ·
+   "your files? drop them and I read them" → intake card animates in. Skippable.
+② PICK YOUR ROOM — theme gallery (§17), live-rendered preview cards with the teacher
+   posing in each theme's treatment. Sets tokens for the whole app; changeable later
+   in Settings → Appearance.
+③ GUIDED SETUP — the teacher narrates each step (short in-character lines, static
+   until the model is live), and every option carries a hover-hint (§18): tooltip +
+   the teacher explaining it in a speech bubble with a gesture. Steps: Hardware
+   (readout + why it matters) → Model (size vs speed tradeoff, context length) →
+   Tools: whisper model, embeddings, Kev, optional SearXNG. Calibration runs as
+   the "test the engine" finale.
+④ DONE — "you're all set — what do you want to learn?" → Phase 1.
+```
+
+## 17. Theming system (owner: multi-theme customization)
+
+**Architecture:** themes are **token sets + materials**, applied as CSS custom properties on
+`<html data-theme="…">`; every component reads tokens only (no hard-coded colors anywhere).
+A theme manifest ships as `themes/<id>/theme.json`:
+
+```
+{ id, name, tokens: { §3 colors/type/space/radii },
+  materials: { grain (paper/grid/none), board (cork/chalk/hologram), textureOpacity },
+  spriteTreatment: { rimLight, paperTape, glow }, motionOverrides: { durScene, springPop } }
+```
+
+**Launch themes (the proposals, user-selectable):**
+- `midnight-loft` (§16 A — default; warm dark, paper textures, lamp amber)
+- `neon-lab` (§16 B — cockpit dark, glass + glow) · `paper-chalk` (§16 C — light, hand-drawn)
+- Room for more later (owner-owned; a theme is a folder, no code change).
+
+**Rules:** light themes still ship the same instrument panels (mono gauges) — theme changes mood,
+never information density; sprite treatments per theme (paper tape in loft, rim-light in lab);
+`prefers-color-scheme` only selects the *default* theme, never overrides a user choice.
+
+## 18. Settings hover-hint contract (the "teacher explains everything" system)
+
+Every configurable option in the app carries hint metadata the UI renders on hover **and** focus
+(keyboard parity — no mouse-only affordance):
+
+```
+{ id: "ctx", label: "Context length",
+  hint: { what: "how much text the model sees at once",
+          why:  "bigger = reads whole chapters, slower generation",
+          teacher: "crank this up and I'll hold your whole module in my head — costs us a bit of speed." } }
+```
+
+Behavior: hover/focus → tooltip (what/why, 2 lines max) **and** the teacher's bubble animates in
+(`speech` event with `teacher` line + `point` gesture at the control); control changes → optional
+short reaction line ("ooh, 16k — we're serious now"). Owner-authored copy lives in
+`apps/web/src/content/hints.ts`; engine supplies nothing here (static = no model dependency).
+During Phase 0 these hints are the setup's entire teaching surface; later they persist in Settings.
 
 ---
 
