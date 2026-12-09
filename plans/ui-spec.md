@@ -132,3 +132,60 @@ States: every sidecar has installed/missing/failed with a fix action; never a de
 8. Wire to real contracts (§6); reduced-motion pass; empty/error/missing-sidecar pass.
 
 Accessibility: keyboard full traversal, focus rings on `accent`, quiz operable by keyboard, contrast ≥4.5 on text, no motion-only feedback (verdicts are color+shape+text).
+
+---
+
+## 8. The phased classroom spine (v1.1 vision — precedence over §4 where they differ)
+
+```
+Phase 0 SETUP (once)     → Phase 1 CREATE → Phase 2 PLAN → Phase 3 CLASS BEGINS
+   one-time hardware/model config      sources (files or   module outline   Module 1 only
+   + "teach what's possible" tour      "find it for me")  review + ETA     ready in minutes;
+   (ui-spec §11 micro-demos)                                             rest builds in background
+Phase 4 TEACHING LOOP (module by module)                        → Phase 5 RECAP
+   slides → interactive → live question → YouTube segment → understanding check → next module
+```
+
+Screen priority for the teaching loop: the **stage is the teacher** — TeacherSprite occupies the
+left third of the player; slide canvas right two-thirds; during questions the stage clears for the
+QuizScene. On a phone-width window the sprite shrinks to a corner presence and never overlaps content.
+
+## 9. TeacherSprite — the animated 2D teacher (your art, engine-driven)
+
+**Engine → UI contract (already in the plan):** the engine emits a normalized event stream:
+`{ type: "speech", text }` · `{ type: "point", target: elementId }` · `{ type: "whiteboard" }` ·
+`{ type: "spotlight", rect }` · `{ type: "effect", name }` · `{ type: "quiz:verdict", correct, confidence }`.
+You build the state machine that consumes them. **You own** the art + rig; the harness never makes
+UI decisions for you.
+
+**State set (minimum viable):** `idle` (blink + weight shift loop), `talk` (gesture cycle synced to
+narration cue text), `point` (arm toward target; pairs with renderer's HighlightOverlay so the
+point and the spotlight agree), `think` (quiz asked → pondering), `celebrate` (correct answer),
+`encourage` (wrong/low-confidence), `write` (whiteboard scenes), `rest` (video scenes: steps aside).
+
+**Implementation guidance (pick what suits your craft):**
+- Ship v1 as frame-animated spritesheets on a canvas (full control, no runtime dependency, tiny bundle).
+- Design the rig so a Live2D/Spine port later is possible (layered parts, named anchors) — optional upgrade.
+- Animations reference the §3 motion tokens; `talk` cadence ≈ 3.2 glyphs/sec so it reads as synced to narration text.
+- `prefers-reduced-motion`: static pose per state, no cycles.
+
+**Asset contract (what the harness expects from you):** a manifest listing per state: frames (PNG sequence or atlas name), fps, loop flag, transition-in/blend (crossfade 120ms or cut), and anchor points for `point` targets.
+
+## 10. VideoScene — embedded YouTube teaching segments
+
+Rendered when a module interleaves a video: stage clears to a 16:9 player for the clip's
+timestamp range (engine pre-computes ranges via chapter alignment), transcript strip below with
+current sentence highlighted, **teacher commentary card before/after the clip** ("watch for X —
+then I'll ask you about it"), and a mandatory check-for-understanding question on close.
+States: clip loading (sprite "rest" pose + shimmer), clip failed (server error verbatim + skip),
+clip done → question. A "watch later" queue badge on modules whose video segments haven't been fetched yet.
+
+## 11. "Teach what's possible" — Phase 0 micro-demos
+
+While hardware/model setup runs, the wizard teaches through playable fixtures (all local, no generation):
+1. **Slide demo** — a pre-baked DSL slide; sprite `talk` states cycling.
+2. **Live question demo** — the QuizScene with scripted verdicts (both outcomes).
+3. **Video segment demo** — a 20-second bundled clip with transcript sync.
+4. **"From your files" demo** — an intake card + extraction badge walkthrough.
+Each ≤20 seconds, skippable, then setup completion. This is the anti-waiting-room: the user learns
+the app *while* the first classroom's Module 1 builds.
