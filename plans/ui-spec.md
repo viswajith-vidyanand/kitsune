@@ -189,3 +189,75 @@ While hardware/model setup runs, the wizard teaches through playable fixtures (a
 4. **"From your files" demo** — an intake card + extraction badge walkthrough.
 Each ≤20 seconds, skippable, then setup completion. This is the anti-waiting-room: the user learns
 the app *while* the first classroom's Module 1 builds.
+
+---
+
+## 12. Retention design system (the app's actual product)
+
+**Design brief:** the app succeeds when a user *chooses* to come back tomorrow and finishes what
+they started. Everything fluid, fun, and unhurried serves that. No dark patterns — no infinite
+feeds, no fake urgency, no guilt notifications. The goal is to teach and let them leave satisfied.
+
+**Principles (apply to every screen):**
+1. **Momentum over gates** — there is always exactly one obvious next action; no dead ends, ever.
+2. **Competence feedback** — every action shows its effect (mastery fill, streak, "3rd correct in a row").
+3. **Genuine, variable rewards** — mastery moments and teacher-observes-you moments, not random loot.
+4. **Autonomy** — skip ahead / go deeper / review anytime, no penalty; the learner sets pace.
+5. **Visible growth** — the library fills up, mastery bars climb, "Module 3 finished while you were away".
+
+**Mechanics inventory (all owned by engine + your UI):**
+- **Learning streaks** — days with *any* learning (not minutes); gentle, resumable; never notification-guilt (local app; shown on open).
+- **Per-topic mastery bars** — from quiz history weighted by confidence; decays slowly → the app *wants* you to review, honestly.
+- **Review queue (spaced)** — every wrong/low-confidence answer re-enters at next-session / next-day / next-week spacing, woven into upcoming modules ("last week's weak spot appears 30 seconds from now").
+- **Exit ticket** — module closes with a 2-question recap before the celebration lands.
+- **Session summary** — what you learned, % correct, weak spots, "Next: Module 3 — 8 min" with a one-tap continue.
+- **Continue-where-you-left-off** — always the primary CTA on open.
+- **Homework-free completion states** — finished classroom gets a recap card (mastery recap, review queue count) — a reason to return, not a finish-line.
+
+## 13. Teacher behavior system (the "real teacher" spec)
+
+The sprite isn't an animation loop — it's a **behavior engine**. The harness feeds it signals; the
+UI renders the persona. You own art + voice; we own the trigger data.
+
+**Inputs to behavior (from engine + UI):**
+- Engine events: narration/speech, question asked, verdict (correct/incorrect + confidence), module transitions.
+- Learner-state signals (UI → engine): time-to-answer, replays, dwell time per scene, idle >20s, hint requested, scene skipped, tutor question asked, prior history (SQLite `learner_mastery`, `review_queue`, `teacher_memory`).
+- Output (engine → UI): a `BehaviorHint` stream — `greet | greet_returning | explain | explain_slower | point | write | ask | think | celebrate | encourage | hint | check_in | review_last_week | summarize | preview_next | pace_down | pace_up`.
+
+**Behavior state machine (the teacher's actual job loop):**
+```
+greet (returning? "welcome back — 3 days!") 
+ → assess (look up your mastery + review queue)
+ → teach (explain + point + write on whiteboard)
+ → check (a question; "think" pose)
+ → adapt:   wrong → hint ladder (nudge → narrower hint → worked example) → reteach differently
+            right  → celebrate (calibrated: quick for streak, bigger for comeback-correct)
+            idle   → "still with me? want this another way?"
+ → summarize (module recap: what landed, what to revisit — exit ticket before celebration)
+ → preview next ("next: Module 3, 8 min — and your old weak spot Z shows up in it")
+```
+**Real-teacher behaviors checklist (all must be present in M1 behavior set):**
+pre-test/diagnose · teach→check→**reteach differently** (not the same explanation twice) · hint ladder
+*before* answers · spacing & interleaving (reviews woven in, not batched at the end) · exit tickets ·
+metacognitive transfer questions ("what would you do if the resistor doubled?") · pacing adaptation ·
+attendance memory ("welcome back") · explicit recall of past struggle ("clampers confused you last week").
+
+**Persona (consistent, anti-patronizing):** warm, precise, lightly witty; ≤2 sentences per speech
+beat (narration cadence); vocabulary matches learner level; asks before assuming; admits
+uncertainty honestly ("this one's tricky — let's come from another angle"); celebrates *effort*
+and *correctness* differently; optional learner name. Memory writes are short-term (session) +
+long-term (topics), never creepy — "I remember you liked derivations" energy, not surveillance.
+
+**Memory storage (engine, SQLite):** `learner_mastery(topic, mastery, last_seen)`,
+`review_queue(topic, due_at, origin)`, `teacher_memory(kind, key, value, updated_at)` — engine reads
+these at module plan time so *the plan itself* adapts (weak topics get earlier slots + extra scene).
+
+## 14. Juice & feedback (micro-details that make it *feel* good)
+
+- Answer submit → spring-pop verdict; mastery bar animates fill; streak ring ticks.
+- Sprite **tracks your cursor** during explanations (head/eye follow — the single cheapest "alive" detail); idles back to loop.
+- Scene arrival: parallax layers; teacher steps *into frame* at module open, steps *out* for video scenes.
+- Module/mastery milestones: dignified confetti burst once (never repeated spam).
+- Wrong answers: no red-flash punishment — a gentle re-tint + the teacher's hint *first*, the answer *after*.
+- Sound: OFF by default; later optional Kokoro narration + subtle SFX (settings toggle).
+- Everything respects §3 motion tokens; reduced-motion = static poses + crossfades only.
