@@ -9,3 +9,7 @@ apps/desktop/binaries/
 .DS_Store
 *.log
 icon-src.png
+apps/engine/.learnsmith/
+.sprite-tmp/
+dist/
+*.log
