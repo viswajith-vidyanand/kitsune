@@ -72,7 +72,7 @@
 | D18 | **Obscura**: repo 404 at `jaredpalmer/obscura` — superseded by tier-4 finding `h4ckf0r0day/obscura` (Rust browser watchlist) | Don't build against an unverified repo | — |
 | D19 | **UI is built by the OWNER from `plans/ui-spec.md`** — Step 0 scaffolds the shell (tokens, routing, placeholders); Step 8 integrates the owner's animation-rich screens. The spec defines screens, tokens, motion system, component inventory, and the exact IPC/data contracts to build against | Owner's stated strength is animation-rich UI | n/a |
 | D20 | **Unsigned v1 (owner: skip Azure)**: self-signed dev certs, SmartScreen warning on first run, signing deferred until distribution justifies ~$10–30/mo Azure | Zero cost; keep shipping | Revisit when public release nears |
-| D21 | **Piper GPL — owner question pending**: Piper is GPL-3.0; as a *separate unmodified spawned binary* it's "mere aggregation" (app stays MIT, ship its LICENSE + source offer), but any glue beyond process-spawn blurs the line → default is Kokoro (Apache-2.0, 54 voices, ML/HIN coverage via its own multi-lang set). Plain-English explainer given to owner; awaiting confirm | — | Skip Piper entirely if owner prefers |
+| D21 | **Piper REJECTED (owner confirmed skip)**: GPL-3.0 aggregation gray-zone not worth it — **Kokoro-82M via sherpa-onnx is the only TTS** (Apache-2.0, 54 voices, no Python) | — | — |
 
 ## Import Boundary Rule (Step 0, enforced by lint/test)
 
