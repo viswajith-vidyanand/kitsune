@@ -16,6 +16,7 @@ import { ingestWebPage } from "./ingest/web.js";
 import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
+import { handlePlan, handleGetOutline, type PlanContext } from "./routes.plan.js";
 import { createLogger } from "./log.js";
 
 const execFileAsync = promisify(execFile);
@@ -87,6 +88,15 @@ export function createEngine(
         });
         return;
       }
+      if (url.pathname === "/api/plan" && req.method === "POST") {
+        await handlePlan(req, res, { cfg, storage } as PlanContext);
+        return;
+      }
+      const outlineMatch = url.pathname.match(/^\/api\/outlines\/([\w-]+)$/);
+      if (outlineMatch && req.method === "GET") {
+        await handleGetOutline(res, { cfg, storage } as PlanContext, outlineMatch[1]!);
+        return;
+      }
       if (url.pathname === "/api/formats") {
         json(res, 200, { formats: supportedFormats() });
         return;
@@ -112,6 +122,7 @@ export function createEngine(
           mime: result.mime,
           status: result.status,
           needsOcr: result.needsOcr ? 1 : 0,
+          text: result.text ?? null,
           pages: result.pages ?? null,
           images: result.images ?? null,
           textChars: result.textChars ?? null,

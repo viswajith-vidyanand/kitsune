@@ -1,0 +1,84 @@
+/** Plan + outline routes (Step 6): POST /api/plan, GET /api/outlines/:id. */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { EngineConfig } from "./config.js";
+import type { EngineStorage } from "./storage.js";
+import { loadSkills } from "./skills.js";
+import { planOutline, moduleManifest, type Outline } from "./agent/pipeline.js";
+import { cachedProbe } from "./model/probe.js";
+import { initModules } from "./agent/queue.js";
+
+function json(res: ServerResponse, code: number, body: unknown) {
+  res.writeHead(code, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export interface PlanContext {
+  cfg: EngineConfig;
+  storage: EngineStorage;
+}
+
+export async function handlePlan(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: PlanContext
+): Promise<void> {
+  const body = JSON.parse(await readBody(req)) as { requirement: string; documentIds?: string[]; jobId?: string };
+  if (!body.requirement?.trim()) {
+    json(res, 400, { success: false, error: "requirement is required" });
+    return;
+  }
+
+  // gather the documents' text from storage (owner check: same engine, same DB)
+  const docs = (ctx.storage.documents.list() as { id: string; originalName: string; needsOcr: number; error: string | null }[])
+    .filter((d) => (body.documentIds?.length ? body.documentIds.includes(d.id) : true))
+    .filter((d) => !d.error);
+
+  // documents store text in the engine's extraction cache; re-ingesting is
+  // avoided by reading the text we kept on the document record
+  const withText: { name: string; text: string }[] = [];
+  for (const d of docs) {
+    const row = ctx.storage.documents.get(d.id) as { text?: string; originalName?: string } | undefined;
+    withText.push({ name: d.originalName, text: (row?.text ?? "").slice(0, 6000) });
+  }
+
+  const { skills } = await loadSkills();
+  const result = await planOutline({ requirement: body.requirement, docs: withText, skills });
+
+  const probe = await cachedProbe(ctx.cfg);
+  const tokPerSec = probe?.tokPerSec ?? 0;
+  const outline: Outline = result.outline;
+
+  // persist the outline + open a job with the staggered module queue
+  const outlineId = `out_${Date.now().toString(36)}`;
+  const jobId = body.jobId ?? `run_${outlineId.slice(4)}`;
+  ctx.storage.lessons.add({ id: outlineId, title: outline.title, description: outline.description, dsl: { outline } });
+  ctx.storage.jobs.add(jobId, "classroom");
+  const modules = outline.modules.map((m, i) => ({ index: i, id: m.id, title: m.title, scenes: m.scenes.length }));
+  const queued = initModules(ctx.storage, jobId, modules);
+
+  json(res, 201, {
+    success: true,
+    outlineId,
+    jobId,
+    source: result.source,
+    outline,
+    modules: queued,
+    manifest: moduleManifest(outline, tokPerSec),
+    eta: tokPerSec ? { totalSeconds: moduleManifest(outline, tokPerSec).reduce((n, m) => n + m.etaSeconds, 0), tokPerSec } : null
+  });
+}
+
+export async function handleGetOutline(res: ServerResponse, ctx: PlanContext, outlineId: string): Promise<void> {
+  const row = ctx.storage.lessons.get(outlineId) as { dsl?: { outline?: Outline } } | undefined;
+  if (!row?.dsl?.outline) {
+    json(res, 404, { success: false, error: "outline not found" });
+    return;
+  }
+  json(res, 200, { success: true, outlineId, outline: row.dsl.outline });
+}

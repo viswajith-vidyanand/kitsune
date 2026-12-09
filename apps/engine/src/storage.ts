@@ -12,10 +12,16 @@ import { readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MIGRATION_SQL = path.resolve(
+const MIGRATIONS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../desktop/src-tauri/migrations/001_init.sql"
+  "../../desktop/src-tauri/migrations"
 );
+
+/** Ordered migration files — forward-only, single-sourced with the Rust core. */
+export const MIGRATIONS: { version: number; file: string }[] = [
+  { version: 1, file: "001_init.sql" },
+  { version: 2, file: "002_documents_text.sql" }
+];
 
 export interface EngineStorage {
   documents: {
@@ -53,28 +59,30 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
 
-  // idempotent migration (shared SQL with the Rust core)
-  try {
-    const applied = (db.prepare("SELECT COALESCE(MAX(version),0) AS v FROM migrations").get() as { v: number }).v;
-    if (applied < 1) {
-      db.exec(readFileSync(MIGRATION_SQL, "utf8"));
-      db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (1, ?)").run(new Date().toISOString());
-    }
-  } catch {
-    // fresh file: no migrations table yet — apply and record
-    db.exec(readFileSync(MIGRATION_SQL, "utf8"));
-    db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (1, ?)").run(new Date().toISOString());
+  // forward-only migrations, shared SQL with the Rust core
+  for (const m of MIGRATIONS) {
+    const applied = (() => {
+      try {
+        return (db.prepare("SELECT COALESCE(MAX(version),0) AS v FROM migrations").get() as { v: number }).v;
+      } catch {
+        return 0; // fresh file: no migrations table yet
+      }
+    })();
+    if (applied >= m.version) continue;
+    db.exec(readFileSync(path.join(MIGRATIONS_DIR, m.file), "utf8"));
+    db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (?, ?)").run(m.version, new Date().toISOString());
   }
 
   const documents = {
     add: (doc: Record<string, unknown>) =>
       db.prepare(
         `INSERT OR REPLACE INTO documents
-         (id, original_name, bytes, mime, status, needs_ocr, pages, images, text_chars, error, source_url, created_at, updated_at)
-         VALUES (@id, @originalName, @bytes, @mime, @status, @needsOcr, @pages, @images, @textChars, @error, @sourceUrl, @ts, @ts)`
+         (id, original_name, bytes, mime, status, needs_ocr, text, pages, images, text_chars, error, source_url, created_at, updated_at)
+         VALUES (@id, @originalName, @bytes, @mime, @status, @needsOcr, @text, @pages, @images, @textChars, @error, @sourceUrl, @ts, @ts)`
       ).run({
         pages: null,
         images: null,
+        text: null,
         textChars: null,
         error: null,
         sourceUrl: null,

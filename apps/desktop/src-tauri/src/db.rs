@@ -82,7 +82,10 @@ impl Db {
             )
             .unwrap_or(0);
         // (version, sql) — append here as the app grows
-        let migrations: Vec<(i64, &str)> = vec![(1, include_str!("../migrations/001_init.sql"))];
+        let migrations: Vec<(i64, &str)> = vec![
+            (1, include_str!("../migrations/001_init.sql")),
+            (2, include_str!("../migrations/002_documents_text.sql"))
+        ];
         for (version, sql) in migrations {
             if version <= current {
                 continue;
@@ -404,9 +407,9 @@ mod tests {
     #[test]
     fn migration_is_idempotent() {
         let db = Db::init_memory();
-        assert_eq!(db.migrations_applied().unwrap(), 1);
+        assert_eq!(db.migrations_applied().unwrap(), 2); // 001 + 002
         db.migrate().unwrap(); // second run applies nothing
-        assert_eq!(db.migrations_applied().unwrap(), 1);
+        assert_eq!(db.migrations_applied().unwrap(), 2);
     }
 
     #[test]
