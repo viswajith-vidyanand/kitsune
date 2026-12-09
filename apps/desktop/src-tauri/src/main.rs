@@ -3,6 +3,7 @@
 mod db;
 
 use db::Db;
+use tauri::Manager;
 
 /// Step 3: native SQLite core. On boot: create DB in app data dir, run migrations,
 /// sweep orphaned jobs (F7), hand the Db to the frontend via Tauri state.

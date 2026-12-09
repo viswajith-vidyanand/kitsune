@@ -1,0 +1,146 @@
+/**
+ * Engine storage — Step 3, engine half.
+ *
+ * The engine (Node sidecar) and the Rust core share ONE SQLite file
+ * (WAL mode, busy_timeout). Migrations are single-sourced from
+ * `apps/desktop/src-tauri/migrations/001_init.sql` and applied idempotently by
+ * whichever process starts first (CREATE … IF NOT EXISTS + a migrations row),
+ * so the two runtimes can never drift apart.
+ */
+import Database from "better-sqlite3";
+import { readFileSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const MIGRATION_SQL = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../desktop/src-tauri/migrations/001_init.sql"
+);
+
+export interface EngineStorage {
+  documents: {
+    add: (doc: Record<string, unknown>) => void;
+    list: () => unknown[];
+    get: (id: string) => unknown;
+    delete: (id: string) => void;
+  };
+  jobs: {
+    add: (id: string, kind: string) => void;
+    update: (id: string, state: string, progress: unknown) => void;
+    get: (id: string) => unknown;
+  };
+  lessons: {
+    add: (lesson: Record<string, unknown>) => void;
+    list: () => unknown[];
+    get: (id: string) => unknown;
+  };
+  progress: {
+    set: (lessonId: string, sceneId: string, completed: boolean, score?: number | null) => void;
+    get: (lessonId: string) => unknown[];
+  };
+  close: () => void;
+}
+
+export function defaultDbPath(): string {
+  if (process.env.LEARNSMITH_DB) return process.env.LEARNSMITH_DB;
+  const appData = process.env.APPDATA ?? process.env.HOME ?? ".";
+  return path.join(appData, "dev.learnsmith.app", "learnsmith.sqlite");
+}
+
+export function openDb(dbPath = defaultDbPath()): EngineStorage {
+  if (dbPath !== ":memory:") mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new Database(dbPath);
+  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+
+  // idempotent migration (shared SQL with the Rust core)
+  try {
+    const applied = (db.prepare("SELECT COALESCE(MAX(version),0) AS v FROM migrations").get() as { v: number }).v;
+    if (applied < 1) {
+      db.exec(readFileSync(MIGRATION_SQL, "utf8"));
+      db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (1, ?)").run(new Date().toISOString());
+    }
+  } catch {
+    // fresh file: no migrations table yet — apply and record
+    db.exec(readFileSync(MIGRATION_SQL, "utf8"));
+    db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (1, ?)").run(new Date().toISOString());
+  }
+
+  const documents = {
+    add: (doc: Record<string, unknown>) =>
+      db.prepare(
+        `INSERT OR REPLACE INTO documents
+         (id, original_name, bytes, mime, status, needs_ocr, pages, images, text_chars, error, source_url, created_at, updated_at)
+         VALUES (@id, @originalName, @bytes, @mime, @status, @needsOcr, @pages, @images, @textChars, @error, @sourceUrl, @ts, @ts)`
+      ).run({
+        pages: null,
+        images: null,
+        textChars: null,
+        error: null,
+        sourceUrl: null,
+        needsOcr: 0,
+        ...doc,
+        ts: new Date().toISOString()
+      }),
+    list: (): unknown[] => {
+      const rows = db
+        .prepare(
+          `SELECT id, original_name AS originalName, bytes, mime, status, needs_ocr AS needsOcr,
+                  pages, images, text_chars AS textChars, error, source_url AS sourceUrl, created_at AS createdAt
+           FROM documents ORDER BY created_at DESC`
+        )
+        .all() as { needsOcr: number }[];
+      return rows.map((r) => ({ ...r, needsOcr: Boolean(r.needsOcr) }));
+    },
+    get: (id: string) => db.prepare("SELECT * FROM documents WHERE id = ?").get(id),
+    delete: (id: string) => db.prepare("DELETE FROM documents WHERE id = ?").run(id)
+  };
+
+  const jobs = {
+    add: (id: string, kind: string) =>
+      db.prepare("INSERT INTO jobs (id, type, state, progress_json, created_at, updated_at) VALUES (?,?,'queued','{}',?,?)")
+        .run(id, kind, new Date().toISOString(), new Date().toISOString()),
+    update: (id: string, state: string, progress: unknown) =>
+      db.prepare("UPDATE jobs SET state=?, progress_json=?, updated_at=? WHERE id=?").run(
+        state,
+        JSON.stringify(progress ?? {}),
+        new Date().toISOString(),
+        id
+      ),
+    get: (id: string) => db.prepare("SELECT * FROM jobs WHERE id = ?").get(id)
+  };
+
+  const lessons = {
+    add: (lesson: Record<string, unknown>) =>
+      db.prepare(
+        `INSERT OR REPLACE INTO lessons (id, outline_id, title, description, dsl_json, created_at, updated_at)
+         VALUES (@id, @outlineId, @title, @description, @dsl, @ts, @ts)`
+      ).run({
+        outlineId: null,
+        description: "",
+        ...lesson,
+        dsl: JSON.stringify(lesson.dsl ?? {}),
+        ts: new Date().toISOString()
+      }),
+    list: () => db.prepare("SELECT id, title, description, created_at AS createdAt FROM lessons ORDER BY created_at DESC").all(),
+    get: (id: string) => {
+      const row = db.prepare("SELECT id, title, description, dsl_json, created_at AS createdAt FROM lessons WHERE id = ?").get(id) as
+        | { dsl_json: string }
+        | undefined;
+      return row ? { ...row, dsl: JSON.parse(row.dsl_json) } : undefined;
+    }
+  };
+
+  const progress = {
+    set: (lessonId: string, sceneId: string, completed: boolean, score: number | null = null) =>
+      db.prepare(
+        `INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at)
+         VALUES (?,?,?,?,?)
+         ON CONFLICT (lesson_id, scene_id) DO UPDATE SET completed=?, quiz_score=?, updated_at=?`
+      ).run(lessonId, sceneId, completed ? 1 : 0, score, new Date().toISOString(), completed ? 1 : 0, score, new Date().toISOString()),
+    get: (lessonId: string) =>
+      db.prepare("SELECT scene_id AS sceneId, completed, quiz_score AS quizScore FROM progress WHERE lesson_id = ?").all(lessonId)
+  };
+
+  return { documents, jobs, lessons, progress, close: () => db.close() };
+}
