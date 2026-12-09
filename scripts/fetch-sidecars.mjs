@@ -159,7 +159,7 @@ const TOOLS = {
         log("exo API check failed — cluster mode stays OFF; llama.cpp --rpc (custom build) is the fallback.");
       }
     },
-    async verify() { return false; } // re-check every run by design
+    verify() { return false; } // sync false: re-check every run by design
   }
 };
 
