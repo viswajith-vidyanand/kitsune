@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+*.sqlite
+*.sqlite-*
+.env.local
+apps/desktop/binaries/
+.DS_Store

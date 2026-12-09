@@ -1,0 +1,187 @@
+# LearnSmith — Local-First Learning Harness (Blueprint v3, post-review)
+
+> **Objective:** A **desktop executable app** (not browser) that turns a user's own local
+> material — files, YouTube links, videos, photos, presentations, web pages — into studyable
+> interactive lessons using a **local model** (Ollama/LM Studio, zero API cost), driven by a
+> **multi-agent runtime with bundled skills**, and that tells the user **how long generation
+> will take on their machine** before it starts.
+>
+> **M1:** files/YouTube/PPTX/web → lesson → study player, inside a Tauri desktop app.
+> **M2:** tutor chat grounded in the user's documents.
+
+## What changed from v1 (and why)
+
+| Change | Driver |
+|--------|--------|
+| App shell = **Tauri v2 (Rust core + React UI)**, not browser | "actual executable app, not browser" |
+| Ingestion expanded: **yt-dlp + ffmpeg + whisper.cpp** (YouTube/video/audio), **PPTX import**, photos, **web pages** | "browse the web, access YT links, videos, photos, presentations" |
+| New **multi-agent runtime + skills system** (`skills/*.md`, role agents, orchestrator) | "harness multiple AI agents... bundle in the skills the harness may use" |
+| New **ETA + model-advisor module** (hardware probe → measured tok/s → per-lesson estimate) | "give the user a time estimate based on the model on their computer" |
+| Storage moved to **rusqlite inside the Rust core** (TS facade over Tauri commands) | Tauri architecture; avoids better-sqlite3 in packaged app |
+
+## What changed from v2 (adversarial review folded in)
+
+| Finding | Fix applied |
+|---------|-------------|
+| F1 upload limits (Fastify multipart 1 MiB) | **Closed by architecture**: files arrive via native Tauri dialog/drag-drop, no HTTP upload path; export is client-side. No multipart defaults in the app. |
+| F2 duplicate `@openmaic/dsl` (0.x semver excludes 0.14.0 from `^0.13.1`) | Step 0 gains `pnpm.overrides` pinning dsl 0.14.0 + `pnpm why` verify; D1/risk rows corrected |
+| F3 Ollama default `num_ctx=4096` silently truncates; VRAM math overstates fit | Runbook sets `OLLAMA_CONTEXT_LENGTH=16384`; `LEARNSMITH_MODEL_CONTEXT` config + health echo; env assumptions revised (8B Q4 at 8–16K ctx **with partial CPU offload**; 4B alternative); ETA budget stated (5–15 tok/s → scene 2–5 min → 5-unit lesson **30–75 min**) |
+| F4 renderer renders slides only — quiz UI is custom build | Step 8 splits player into slide player + **bespoke `QuizScene` component** (named deliverable, own verify) |
+| F5 renderer fonts from `https://file.maic.chat` CDN | Step 8 first task: download the 6 woff2 families, self-host, import local CSS; export inlines the same files; risk row added |
+| F6 `@openmaic/generation` root barrel is `node:fs`-backed → cannot run in webview | **D13**: engine runs as a **bundled Node sidecar** (`apps/engine`), spawned/maintained by Rust core; UI never imports generation |
+| F7 jobs strand `running` after restart | Boot sweep in SQLite (`running → failed(server restarted)`), cancel command, resume option in UI |
+| F8 web↔server proxy/CORS | UI↔engine over localhost HTTP (bound `127.0.0.1`, ephemeral token); Vite dev proxy config documented |
+| F9 unpdf 3 API details (mergePages, empty-text scans, inspectPages) | Step 4 states exact options + committed fixtures (synthetic 20-page text PDF + 1-page image-only PDF) |
+| F10 export scope understated | Step 12 defines client-side export route w/ Markdown-first fallback; references upstream `build-standalone-player.mjs` as pattern |
+| F11/F12 sqlite pins | better-sqlite3 `^13.2.0` prebuild note (tests only); sqlite-vec `^0.1.9` Windows prebuild verified → risk row downgraded to prerequisite + 30-min smoke first |
+| F13 renderer peers float `>=` | Step 0 pins `motion ^12, echarts ^6, shiki ^3, tailwindcss ^4` |
+| F14 doc precision | D1 rollback nuance (schema artifacts + validate/normalize copied too); README lists all Ollama pulls; tools bind 127.0.0.1 |
+
+## Decision Records
+
+| # | Decision | Rationale | Rollback |
+|---|----------|-----------|----------|
+| D1 | Base = extract published `@openmaic/*` npm packages (dsl 0.14.0, generation 0.3.37, renderer 0.2.7, importer 0.3.1 — verified on npm) | Adopt proven lesson engine + player + PPTX import; fork inherits Next.js monorepo + PostgreSQL + upstream drift | Escape requires copying dsl's JSON-Schema artifacts + validate/normalize and rebuilding the player; renderer peers + self-hosted fonts add work — not free, but bounded |
+| D2 | Skip `@openmaic/storage`; own SQLite in Rust core (`rusqlite`) | storage is Postgres/server-coupled; Tauri gives native Rust core where SQLite is trivial | No lock-in |
+| D3 | Model layer = OpenAI-compatible client → local server (Ollama default `http://localhost:11434/v1`; LM Studio same shape) | `@openmaic/generation` takes injected `AICallFn`; backend-swappable in config | One config line |
+| D4 | Stack = **Tauri v2 + Rust core + React 19 + Vite + Tailwind 4 + rusqlite**; pnpm workspace | Native exe, system webview, direct OS access for sidecars/db | — |
+| D5 | Structured outputs: `parseJsonResponse` + DSL validate + bounded retry; agents emit strict JSON with schema echo | Small local models break JSON more often; engine ships repair primitives | Bigger model in config |
+| D6 | PDF via `unpdf@3`; PPTX via `@openmaic/importer` | maintained, no native deps / real layout import | Swap behind interface |
+| D7 | Media: **yt-dlp (pinned EXE) + system ffmpeg + whisper.cpp (pinned build)**; transcript via local ASR | zero API cost; all ship Windows binaries | Whisper model size is config |
+| D8 | Web: fetch + **@mozilla/readability** (no keys). Optional **SearXNG** connector (self-host or public instance list) | "0 cost whatsoever"; degrades gracefully to direct fetch | Toggle in settings |
+| D9 | **ffmpeg licensing pin**: ship the **LGPL** ffmpeg build (not gyan GPL essentials) or document GPL obligations | App distribution must respect FFmpeg license | See Step 12 |
+| D10 | Skills = markdown files (`skills/*.md`, frontmatter `name`/`description`), runtime-loaded, user-editable; 4 starter skills bundled | Mirrors proven skill pattern (OpenMAIC, MIT); users can extend without code | Skills are just files |
+| D11 | repo `C:\Users\Asus\dev\learnsmith`; **no GitHub push until owner confirms** | user requirement | — |
+| D12 | git direct mode until `gh` installed (absent) | verified | — |
+| D13 | **Engine = Node sidecar** (`apps/engine`, bundled node binary via Tauri sidecar API), owns generation + agents + DB writes via localhost API; UI↔engine over `127.0.0.1` with ephemeral token | `@openmaic/generation` root barrel is `node:fs`-backed (Loader) → webview-unsafe (F6); sidecar also survives UI reloads and fixes stranded jobs (F7) | If a pure-webview path is ever needed, only the `./browser` subpath is importable — engine stays server-side regardless |
+| D14 | **Single dsl version enforced**: root `package.json` `pnpm.overrides["@openmaic/dsl"]="0.14.0"`; verified by `pnpm why @openmaic/dsl` (exactly one) | 0.x semver: `^0.13.1` excludes 0.14.0; dsl ships strict validators (`additionalProperties: false`) — cross-copy mismatch is rejection-class (F2) | — |
+
+## Import Boundary Rule (Step 0, enforced by lint/test)
+
+- `apps/web` (webview UI) may import **only** `@openmaic/dsl` + `@openmaic/renderer` + own UI code. Zero `node:*` externals in its bundle (`pnpm --filter web build` check).
+- `apps/engine` (Node sidecar) owns `@openmaic/generation`, ingestion, agents, sidecar spawning.
+- `packages/core` public barrel must not transitively export generation or DB code.
+
+## Verified Toolchain (checked against sources this session)
+
+- yt-dlp: latest release `2026.12.06`, PyInstaller Windows EXEs ✓
+- whisper.cpp: `v1.9.6` (Nov 2026), Windows + CUDA builds ✓
+- ffmpeg: **already installed** (9.0.1 gyan essentials build) ✓ — but see D9 for the packaged build
+- npm verified: `@openmaic/dsl 0.14.0`, `@openmaic/generation 0.3.37`, `@openmaic/renderer 0.2.7`, `@openmaic/importer 0.3.1`, `unpdf 3.0.0`, `better-sqlite3 13.2.0` (bundled N-API prebuilds for win32-x64/Node 24 — no VS Build Tools), `sqlite-vec 0.1.9` (Windows prebuild via optionalDependencies), `@mozilla/readability 0.6.0`, `@electric-sql/pglite 0.6.3`
+
+## Environment Assumptions (revised per F3)
+
+- Windows, Node v24.19, pnpm 12, git ✓ (`gh` absent → direct mode).
+- **Ollama must be run with `OLLAMA_CONTEXT_LENGTH=16384`** (or Modelfile `num_ctx`), else the default 4096 silently truncates document-scale prompts.
+- Machine: RTX 3060 Laptop 6 GB (shared w/ display), RAM 15.4 GB → **`qwen3:8b` Q4_K_M at 8–16K ctx with partial CPU offload** (~5–15 tok/s expected; a scene ≈ 2–5 min; a 5-unit/15-scene lesson ≈ **30–75 min**). Alternatives: `qwen3:4b` for full-GPU 32K; `qwen3:14b` Q4 if RAM allows slower decode. This budget is exactly what the ETA feature measures per machine — never hard-coded.
+- Model pulls needed: `qwen3:8b` now; `nomic-embed-text` at M2.
+- OpenMAIC checkout at `C:\Users\Asus\dev\OpenMAIC` is a **read-only reference**, not a build input.
+
+## Dependency Graph (v3)
+
+```
+Step 0 (Tauri scaffold + overrides + peers) ─┬─→ Step 1 (toolchain bring-up)
+                                             ├─→ Step 2 (engine core: model client + AICallFn + probe)
+                                             ├─→ Step 3 (Rust SQLite core + facade)
+                                             ├─→ Step 4 (ingestion: files/PPTX/YouTube/web)
+                                             └─→ Step 5 (skills + agent runtime + engine sidecar API)
+Step 6 (outline agent) → Step 7 (scene agents) → Step 8 (UI: intake/library/player + ETA widget)
+Step 7 → Step 9 (ETA + model advisor screen)      Step 5 → Step 10 (web research agent)
+Step 3+7 → Step 11 (tutor chat, M2)               Step 8+9 → Step 12 (export + packaging + licenses)
+```
+
+Parallel lanes: 2, 3, 4, 5 after 0/1. Then serial 6→7→8, with 9, 10, 11 parallelizable after their deps.
+
+## Steps (one commit each, cold-start executable)
+
+### Step 0 — Tauri foundation
+**Brief:** pnpm workspace: `apps/web` (Tauri v2 + React 19 + Vite + Tailwind 4), `apps/engine` (Node sidecar), `apps/desktop` (Tauri Rust shell), `packages/core` (shared TS types), `skills/`. Root `package.json`: **D14 override** (`pnpm.overrides` dsl 0.14.0) + pinned peers (motion ^12, echarts ^6, shiki ^3, tailwindcss ^4). Import Boundary Rule as an ESLint `no-restricted-imports` rule. README: vision + runbook (Rust+MSVC, **Ollama with `OLLAMA_CONTEXT_LENGTH=16384`**, pulls list, sidecar note). `.gitignore` (`*.sqlite`, `target/`, `.env.local`, `binaries/`). `git init` + initial commit.
+**Verify:** `pnpm tauri dev` opens empty native window; `pnpm why @openmaic/dsl` shows exactly one version; `pnpm --filter web build` empty-but-clean.
+**Exit:** empty Tauri window runs; override rule green.
+
+### Step 1 — Toolchain bring-up (documented + scripted)
+**Brief:** `scripts/setup-tools.md` + `scripts/fetch-sidecars.mjs`: pin yt-dlp EXE, **ffmpeg LGPL build** (D9), whisper.cpp Windows binary + GGML model (`ggml-small.en-q5_1` default, configurable), Ollama check + `ollama pull qwen3:8b` guidance. Sidecars → `apps/desktop/binaries/` (gitignored; `THIRD_PARTY_LICENSES` per tool, started here).
+**Verify:** script downloads all; pinned paths run (`yt-dlp --version`, whisper-cli); Ollama answers a test completion **and `/api/show` reports `context_length=16384`** (else README warning shown).
+**Exit:** every external tool present, version-pinned, license-documented.
+
+### Step 2 — Engine core: model client + AICallFn adapter + speed probe
+**Brief:** `apps/engine`: OpenAI-compatible fetch client (baseUrl/model/context from env `LEARNSMITH_MODEL_*`); `generateJson` with bounded retry + `parseJsonResponse` (from `@openmaic/generation/browser`); `createLocalAICall(): AICallFn` (typed against generation's `AICallFn`); **throughput probe**: fixed 512-token ask, timed → tok/s + TTFT, cached by (model, quant, ctx) signature; ETA primitives from outline/scene counts. Preconditions for smokes stated: Ollama running + model pulled + ctx ≥ 8192.
+**Verify:** `pnpm smoke:model` prints reply + tok/s (asserts ≥1 tok/s so a CPU spill fails loudly); forced-malformed test asserts repair.
+**Exit:** `createLocalAICall()` works; probe reproducible ±10%.
+
+### Step 3 — Rust SQLite core + TS facade
+**Brief:** Rust: `rusqlite` (bundled), schema `001_init.sql` (`documents, outlines, lessons, progress, jobs, skills, chunks(m2)`), migration runner, Tauri commands `db_*`; boot sweep `UPDATE jobs SET state='failed', error='server restarted' WHERE state='running'` (F7); `POST /api/jobs/:id/cancel`. TS facade in `apps/engine` (via localhost API to Rust or direct command invoke per final D13 wiring). Tests: Rust in-memory + engine-side integration.
+**Verify:** UI button writes/reads a row end-to-end; migration idempotent; sweep test (insert running job, boot → failed).
+**Exit:** CRUD + job lifecycle from TS.
+
+### Step 4 — Ingestion orchestrators (all local)
+**Brief:** One `Ingestor` interface (`canHandle`, `extract → Document`). Implementations: PDF (`unpdf@3`, `extractText(bytes, { mergePages: true })` + per-page metadata; **scanned detection via `inspectPages`** — `textLength - invisibleTextLength < 20 && imageCoverage > 0.8` → `needsOcr`; image-only PDFs return empty text, **no throw**; `maxImageSize` passed to `getDocumentProxy`), TXT/MD, **PPTX** (`@openmaic/importer` → text + slide images), **images** (stored as scene media), **YouTube/video/audio** via Rust sidecar commands (`yt-dlp -j` → best audio → ffmpeg 16k wav → `whisper.cpp` → timestamped transcript + chapters), **web page** via fetch + readability. Each writes `Document` + `extraction.status` with actionable errors. **Committed fixtures**: synthetic ~20-page text PDF + 1-page image-only PDF (cold-executable without the owner's library).
+**Verify:** unit tests per ingestors (YouTube test opt-in against a pinned short CC video); `pnpm smoke:ingest <path-or-url>` prints stats incl. pages/images/needsOcr; failure paths surface errors verbatim.
+**Exit:** every listed source type produces deterministic text/media.
+
+### Step 5 — Skills + multi-agent runtime + engine sidecar API
+**Brief:** `apps/engine` + `packages/core/agent`: `Skill` type (`name`, `description`, body) + loader/validator for `skills/*.md` (user-editable, hot-reload); 4 bundled skills: `exam-prep`, `deep-research`, `concept-explainer`, `quiz-writer`. Runtime: role registry (orchestrator, researcher, analyst, outline-planner, scene-writer, quiz-writer, media-curator), message types, **bounded loop** (max steps, max repairs, token budget per job), orchestrator plan→dispatch→collect with structured JSON I/O + repair; all I/O through `AICallFn`. **Sidecar API** (D13): localhost `127.0.0.1:<port>` + ephemeral token in URL/header; Rust spawns engine on app start, health-probes, restarts on crash; UI calls engine only.
+**Model tier: strongest** (most failure-prone).
+**Verify:** unit test with **fake AICallFn** runs a scripted 3-agent job to a valid DSL outline+scenes; repair/limit tests; sidecar spawn/health/restart test; smoke includes **`--units 1` mode** so a real-model run finishes in minutes.
+**Exit:** end-to-end deterministic offline multi-agent job behind the sidecar API.
+
+### Step 6 — Outline agent
+**Brief:** `generateOutline` = researcher+analyst skills: summarize documents (long-doc chapter split, one attempt; prompts bounded to configured context), optional web-research augmentation (Step 10 hook, skippable), outline prompt (schema echo, "JSON only"), DSL validate/normalize.
+**Verify:** `pnpm smoke:outline` → validated outline (5–10 units) with types from DSL; malformed-reply test asserts retry+error with snippet.
+**Exit:** outline round-trips through DSL normalize.
+
+### Step 7 — Scene agents (writer + quiz + media curator)
+**Brief:** `generateLesson(outline, aiCall, skills)`: per unit dispatch scene-writer (slides: `renderScenePrompt`→`generateSceneContent`→`generateSceneActions`), quiz-writer (quiz scene via same engine), media-curator (place ingested images on slides; video material → linked scene). Serial queue, concurrency=1, progress events → `jobs` table; failures carry `scene:{i}:{stage}` coordinates; partial lesson preserved; cancel + resume supported.
+**Verify:** `pnpm smoke:lesson --units 1` → DSL-valid; kill-mid-scene test keeps completed scenes; retry from failed scene works.
+**Exit:** full local-only lesson generation from outline.
+
+### Step 8 — Desktop UI: intake, library, player, jobs
+**Brief:** React UI (webview): (a) **Intake**: drag-drop files, PPTX/PDF/images, YouTube/video URL box, web URL box; extraction badges (incl. scanned-PDF warning); (b) **Library**: lessons list, open/delete; (c) **Player** — (1) slide scenes via `SlideCanvas`/`SlideElement` + effects; **(2) bespoke `QuizScene` component** reading DSL `QuizContent`, checking `question.answer` locally, tracking score into progress (F4: named deliverable, own verify); (d) **Jobs**: progress + live step + **ETA** (Step 9). **Fonts first-class task**: download the 6 renderer woff2 families once, self-host from `apps/web/public/fonts/`, import local CSS in the player entry (F5).
+**Verify:** manual smoke in `pnpm tauri dev`: ingest a real PDF → generate 1-unit lesson → study it; quiz correct (score recorded) and incorrect (explanation shown) paths; Vite dev proxy to engine configured (`/engine` → `127.0.0.1:<port>`, token injected); **zero external font requests** in network log with CJK slides.
+**Exit:** a real lesson from a real file is studyable in the native app.
+
+### Step 9 — ETA + model advisor screen
+**Brief:** Settings/Model screen: detected hardware (Rust: GPU name/VRAM, RAM, CPU), measured throughput per model (Step 2 probe, re-runnable), tokens-per-lesson estimate from generated outline → **ETA before job start** + live re-estimate during run; recommendation ("6 GB VRAM → qwen3:8b Q4 @16K w/ offload; 4B for full-GPU 32K"). OLLAMA_CONTEXT_LENGTH check surfaced here if unset.
+**Verify:** ETA for a known 6-unit outline within ±30% of actual in one smoke run; hardware panel populated; missing-ctx warning renders.
+**Exit:** ETA shown in UI and used in the job creation dialog.
+
+### Step 10 — Web research agent (zero cost)
+**Brief:** `researcher` skill: `fetchPage` (Rust reqwest, bypasses webview CORS) + readability → cleaned text; optional SearXNG connector (configured instance list, 3s timeout, fail-soft to direct fetch); results stored as `Document`s with source URL + fetched-at; citations rendered in lessons and tutor answers.
+**Verify:** fetch a known article → cleaned text in doc store; dead-instance test falls back; only expected network egress is the fetched page itself.
+**Exit:** lesson generation can incorporate web sources with citations.
+
+### Step 11 — (M2) Tutor chat grounded in your documents
+**Brief:** chunk documents (~800 tok, overlap 100); embeddings via Ollama `nomic-embed-text`; vectors in `sqlite-vec` (Windows prebuild verified; **30-min `loadExtension` smoke as first task**, BM25 fallback if unavailable); chat command → top-k retrieve → grounded answer `{ answer, citations[] }`; chat panel UI.
+**Verify:** answer-only-in-PDF question cites the right chunk; empty-retrieval path says "not in your documents".
+**Exit:** grounded Q&A over the user's own corpus, fully local.
+
+### Step 12 — Export + packaging + onboarding + licenses
+**Brief:** (a) **Export**: client-side `/export/:lessonId` route in `apps/web` — renders all scenes offscreen (reference pattern: upstream `scripts/build-standalone-player.mjs`), serializes `outerHTML` + inlined `<style>` + self-hosted fonts into a Blob download; **fallback: Markdown export + resume-in-app for M1** if the single-file bundle slips. (b) **Packaging**: `pnpm tauri build` → NSIS/MSI; bundle sidecars (yt-dlp, ffmpeg LGPL, whisper.cpp + model) with complete `THIRD_PARTY_LICENSES` (FFmpeg LGPL/GPL, yt-dlp, whisper.cpp MIT, OpenMAIC MIT attribution); (c) **Onboarding**: Ollama missing → guide + deep link; model not pulled → one-click pull; context-length warning; tool check panel; unsigned-build warning + later code-signing note.
+**Verify:** install on a clean Windows user → onboarding completes → one lesson generates end-to-end; exported file opens offline (Markdown always, HTML when shipped).
+**Exit:** distributable installer + reproducible build instructions in README.
+
+## Risks & Mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Local model JSON breakage stalls agents | repair + DSL validate + bounded retries; error coordinates surfaced; bigger model in config |
+| Ollama default 4096 ctx truncates document prompts | `OLLAMA_CONTEXT_LENGTH=16384` runbook + startup check + ETA budget communicates 30–75 min/lesson honestly |
+| Tauri + Rust toolchain setup friction (MSVC) | Step 1 scripted bring-up; fallback documented (LLVM/MinGW) |
+| Sidecar bundling + licenses (ffmpeg GPL) | D9: ship LGPL ffmpeg; licenses step explicit |
+| yt-dlp/YouTube breakage (extractor churn) | pinned version + update command in README; failure surfaced verbatim |
+| whisper.cpp speed on 6 GB VRAM | default `small.en-q5_1`; GPU vs CPU config; ETA shows transcript cost before run |
+| renderer fonts are CDN-hosted upstream | self-hosted at Step 8; audit with CJK slides |
+| renderer renders slides only; quiz is custom UI | named QuizScene deliverable in Step 8 |
+| `@openmaic/*` 0.x range drift creates duplicate dsl copies | D14 override + `pnpm why` verify |
+| sqlite-vec on Windows | prebuild verified (F12); Step 11 smoke-first, BM25 fallback |
+| Scope creep (M2 into M1) | M2 isolated to Steps 10–11 after the lesson loop works |
+
+## Verification Standard (every step)
+
+1. Step's own `smoke:*`/test command exits 0.
+2. No network calls except configured local `baseUrl` + explicitly fetched pages/files — asserted in smoke logs; **zero external font requests**.
+3. Commit message `feat(stepN): <name>`; one commit per step, revertable.
+
+## Direct-Mode Workflow (no `gh`)
+
+- Work on `main` with atomic commits per step; optional later: install `gh`, push, convert to PRs.
