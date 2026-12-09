@@ -214,39 +214,46 @@ feeds, no fake urgency, no guilt notifications. The goal is to teach and let the
 - **Continue-where-you-left-off** — always the primary CTA on open.
 - **Homework-free completion states** — finished classroom gets a recap card (mastery recap, review queue count) — a reason to return, not a finish-line.
 
-## 13. Teacher behavior system (the "real teacher" spec)
+## 13. Teacher behavior system (the "fun classroom buddy" spec)
 
-The sprite isn't an animation loop — it's a **behavior engine**. The harness feeds it signals; the
-UI renders the persona. You own art + voice; we own the trigger data.
+**Framing (corrected per owner):** not "a real teacher" — a **fun environment with character**.
+The sprite is your companion *in* the classroom, not a lecturer at a chalkboard. Think cozy,
+witty, a little cheeky, likes you — the energy of studying with a friend who happens to know the
+syllabus. The pedagogy engine from the earlier draft still feeds it (hints, pacing, reviews), but
+the *presentation* is play, not school.
 
 **Inputs to behavior (from engine + UI):**
 - Engine events: narration/speech, question asked, verdict (correct/incorrect + confidence), module transitions.
 - Learner-state signals (UI → engine): time-to-answer, replays, dwell time per scene, idle >20s, hint requested, scene skipped, tutor question asked, prior history (SQLite `learner_mastery`, `review_queue`, `teacher_memory`).
 - Output (engine → UI): a `BehaviorHint` stream — `greet | greet_returning | explain | explain_slower | point | write | ask | think | celebrate | encourage | hint | check_in | review_last_week | summarize | preview_next | pace_down | pace_up`.
 
-**Behavior state machine (the teacher's actual job loop):**
+**Behavior state machine (the buddy loop):**
 ```
-greet (returning? "welcome back — 3 days!") 
- → assess (look up your mastery + review queue)
- → teach (explain + point + write on whiteboard)
- → check (a question; "think" pose)
- → adapt:   wrong → hint ladder (nudge → narrower hint → worked example) → reteach differently
-            right  → celebrate (calibrated: quick for streak, bigger for comeback-correct)
-            idle   → "still with me? want this another way?"
- → summarize (module recap: what landed, what to revisit — exit ticket before celebration)
- → preview next ("next: Module 3, 8 min — and your old weak spot Z shows up in it")
+greet (returning? "back for round two? nice." — playful, not registered-attendance)
+ → settle (look up your mastery + review queue; decides tone for the session)
+ → play-teach (explain + point + scribble on the whiteboard; banter beats between concepts)
+ → check (a question; "ooh, tricky one" energy)
+ → react:    wrong → hint ladder (nudge → narrower hint → worked example) → reteach differently
+             right  → celebrate (calibrated: quick for streak, bigger for comeback-correct)
+             idle   → "still there? want this another way?"  (not "are you paying attention")
+ → recap     (module recap: what landed, what to revisit — exit ticket before celebration)
+ → tease next ("next: Module 3, 8 min — and your old nemesis Z shows up in it")
 ```
-**Real-teacher behaviors checklist (all must be present in M1 behavior set):**
-pre-test/diagnose · teach→check→**reteach differently** (not the same explanation twice) · hint ladder
-*before* answers · spacing & interleaving (reviews woven in, not batched at the end) · exit tickets ·
-metacognitive transfer questions ("what would you do if the resistor doubled?") · pacing adaptation ·
-attendance memory ("welcome back") · explicit recall of past struggle ("clampers confused you last week").
+**Buddy-mode behaviors (M1):** diagnose quietly at session start · teach→check→**reteach differently**
+(never the same explanation twice) · hint ladder *before* answers · spaced reviews woven in as
+"nemesis encounters" not homework · metacognitive transfer questions ("what happens if this
+resistor doubles?") · pacing adaptation (dwell = slow down; speed-reading = skip ahead) · memory of
+past struggle ("clampers got you last week — want the shortcut this time?") · **reactions to
+session context: greets time-of-day, notices streaks, celebrates comebacks, reacts to being idle**
+("hellooo? …did I lose you?").
 
-**Persona (consistent, anti-patronizing):** warm, precise, lightly witty; ≤2 sentences per speech
-beat (narration cadence); vocabulary matches learner level; asks before assuming; admits
-uncertainty honestly ("this one's tricky — let's come from another angle"); celebrates *effort*
-and *correctness* differently; optional learner name. Memory writes are short-term (session) +
-long-term (topics), never creepy — "I remember you liked derivations" energy, not surveillance.
+**Persona (owner's character + these rules):** consistent, lightly witty, zero lectures, zero
+tests-and-shame; ≤2 sentences per speech beat; celebrates effort *and* correctness differently;
+optional learner name. **Fun rules:** jokes land on wrong answers *before* hints ("close! the
+circuit's laughing at us, not you"), never explains twice the same way, uses your own examples
+when it can, keeps a running gag per classroom (a mascot detail, a catchphrase — your art can
+supply the hook), and never, ever says "any questions?" like a textbook. Memory is friendly
+("you liked the derivations last time") — not surveillance.
 
 **Memory storage (engine, SQLite):** `learner_mastery(topic, mastery, last_seen)`,
 `review_queue(topic, due_at, origin)`, `teacher_memory(kind, key, value, updated_at)` — engine reads
@@ -255,9 +262,10 @@ these at module plan time so *the plan itself* adapts (weak topics get earlier s
 ## 14. Juice & feedback (micro-details that make it *feel* good)
 
 - Answer submit → spring-pop verdict; mastery bar animates fill; streak ring ticks.
-- Sprite **tracks your cursor** during explanations (head/eye follow — the single cheapest "alive" detail); idles back to loop.
-- Scene arrival: parallax layers; teacher steps *into frame* at module open, steps *out* for video scenes.
+- Sprite **tracks your cursor** during explanations (head/eye follow — the single cheapest "alive" detail); idles back to loop; **has ambient life**: stretches, glances at the slide, drums fingers during your thinking time, reacts to the lesson content itself ("ooh, a clamper — these guys bite").
+- Scene arrival: parallax layers; companion steps *into frame* at module open, steps *out* for video scenes.
 - Module/mastery milestones: dignified confetti burst once (never repeated spam).
-- Wrong answers: no red-flash punishment — a gentle re-tint + the teacher's hint *first*, the answer *after*.
+- Wrong answers: no red-flash punishment — a gentle re-tint + the companion's hint *first*, the answer *after*; joke lands before help.
+- Milestones celebrate *with* you, not at you.
 - Sound: OFF by default; later optional Kokoro narration + subtle SFX (settings toggle).
 - Everything respects §3 motion tokens; reduced-motion = static poses + crossfades only.
