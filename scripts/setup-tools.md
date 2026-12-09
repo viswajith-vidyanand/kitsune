@@ -87,7 +87,27 @@ uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --port 8009
 | qwen3:8b GGUF (chat) | ~5.0 GB |
 | **total** | **≈ 9–11 GB on disk** (haul it once, free forever) |
 
-## 5. Verification (Step 1 exit criteria)
+## 5. Measured reality on THIS machine (2026-12-09, Step 2)
+
+> The research estimated 25–32 tok/s for an 8B Q4 on this laptop's GPU. On-device
+> measurement says otherwise — the ETA feature exists so the app never makes this
+> mistake again.
+
+- `nvidia-smi`: **900 MHz SM clock** (max 2100), **88°C**, throttle reason 0x20
+  (SW thermal slowdown), P0. The RTX 3060 Laptop thermally caps under sustained load.
+- `llama-bench` (qwen3-8b-q4_k_m, CUDA, ngl 99): **prompt 20.6 t/s · decode 2.32 t/s**.
+- Context (4K–16K) and KV type (f16 vs q8) do **not** change decode — the GPU clock is the wall.
+- Consequence: an 8B lesson of 15 scenes ≈ **4+ hours**. Correct, but not usable.
+
+**What this means for the default stack on this machine:**
+- Default chat model: **qwen3:4b Q4_K_M** (measured next; expected ~2× the 8B decode) — quality
+  still fine for strict-JSON lesson generation with the repair loop.
+- 8B stays as "quality mode" — the ETA screen prices it before you commit.
+- Cloud model (BYO key, e.g. NVIDIA NIM) is the opt-in speed tier: the engine's model baseUrl is
+  the only thing that changes (config.ts) — local-first stays the default.
+- `qwen3:8b` stays in `apps/desktop/binaries/tools/models/` for A/B and quality checks.
+
+## 6. Verification (Step 1 exit criteria)
 
 ```powershell
 node scripts/fetch-sidecars.mjs --list        # every tool shows ✓ installed
