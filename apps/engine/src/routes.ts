@@ -29,10 +29,11 @@ function json(res: ServerResponse, code: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req: IncomingMessage): Promise<string> {
+/** Read a JSON request body. Tolerates a UTF-8 BOM (some CLI writers add one). */
+export async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks).toString("utf8").replace(/^\uFEFF/, "");
 }
 
 async function systemInfo() {
@@ -230,5 +231,3 @@ export function createEngine(
     }
   });
 }
-
-export { readBody };
