@@ -1,0 +1,92 @@
+/**
+ * Engine API client — every route the UI needs, typed. In the Tauri app the
+ * dev proxy serves /engine → 127.0.0.1:8781; in the browser the same client
+ * works against LEARNSMITH_ENGINE_URL directly (BUILD.md §6 dev loop).
+ */
+import type { JobSnapshot, LessonSummary, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@learnsmith/core";
+
+export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${ENGINE_BASE}${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) }
+  });
+  const body = (await res.json()) as T & { error?: string };
+  if (!res.ok && res.status !== 422) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body;
+}
+
+export interface Health { success: boolean; status: string; version: string; step: number }
+export interface Format { id: string; label: string; extensions: string[] }
+export interface Provider { id: string; name: string; baseUrl: string; hasKey: boolean; models: string[] }
+export interface Registry { providers: Provider[]; slots: { chat?: string; embeddings?: string } }
+export interface Config { modelBaseUrl: string; modelName: string; contextLen: number; registry: Registry }
+export interface Skill { id: string; name: string; description: string }
+export interface PlanManifestEntry { index: number; id: string; title: string; summary: string; scenes: number; etaSeconds: number }
+
+export interface PlanResponse {
+  outlineId: string;
+  jobId: string;
+  source: "planner" | "team" | "repair-fallback";
+  outline: { title: string; description: string; modules: { id: string; title: string; summary: string; scenes: unknown[] }[] };
+  modules: { index: number; id: string; title: string; scenes: number; state: string }[];
+  manifest: PlanManifestEntry[];
+  eta: { totalSeconds: number; tokPerSec: number } | null;
+}
+
+export const engine = {
+  health: () => req<Health>("/health"),
+  config: () => req<Config>("/api/config"),
+  systemInfo: () => req<SystemInfo>("/api/system/info"),
+  probe: () => req<ModelProbe & { eta8b16k?: string }>("/api/model/probe", { method: "POST" }),
+  cachedProbe: () => req<{ cached: ModelProbe | null; tokensPerScene: number }>("/api/model/probe"),
+  formats: () => req<{ formats: Format[] }>("/api/formats").then((r) => r.formats),
+  skills: () => req<{ skills: Skill[]; errors: string[] }>("/api/skills"),
+  providers: () => req<Registry>("/api/providers", { method: "POST", body: "{}" }).catch(() => engine.config().then((c) => c.registry)),
+
+  documents: () => req<{ documents: DocumentRecord[] }>("/api/documents").then((r) => r.documents),
+  uploadDocument: (filename: string, mime: string, bytesBase64: string, sourceUrl?: string) =>
+    req<DocumentRecord>("/api/documents", {
+      method: "POST",
+      body: JSON.stringify({ filename, mime, bytesBase64, sourceUrl })
+    }),
+  deleteDocument: (id: string) => req<{ deleted: boolean }>(`/api/documents/${id}`, { method: "DELETE" }),
+  ingestLink: (url: string) => req<DocumentRecord>("/api/ingest/link", { method: "POST", body: JSON.stringify({ url }) }),
+
+  plan: (requirement: string, documentIds: string[]) =>
+    req<PlanResponse>("/api/plan", {
+      method: "POST",
+      body: JSON.stringify({ requirement, documentIds, mode: "planner" }),
+      signal: AbortSignal.timeout(15 * 60 * 1000)
+    }),
+  generate: (plan: { outlineId: string; outline: PlanResponse["outline"] }) =>
+    req<{ jobId: string; pollUrl: string; modules: { index: number; id: string; title: string; scenes: number; state: string }[] }>(
+      "/api/generate",
+      { method: "POST", body: JSON.stringify(plan), signal: AbortSignal.timeout(60_000) }
+    ),
+  job: (jobId: string) => req<JobSnapshot & { pollUrl: string }>(`/api/jobs/${jobId}`),
+
+  lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
+  lesson: (lessonId: string) =>
+    req<{ lesson: { id: string; title: string; description: string; dsl: Record<string, unknown>; createdAt: string; progress: { sceneId: string; completed: boolean; quizScore: number | null }[] } }>(
+      `/api/lessons/${lessonId}`
+    )
+};
+
+/** Teacher event stream (SSE) — your TeacherSprite's data source. */
+export function teacherEvents(onEvent: (e: TeacherEvent) => void): () => void {
+  const es = new EventSource(`${ENGINE_BASE}/api/teacher/events`);
+  es.onmessage = (m) => {
+    try {
+      const parsed = JSON.parse(m.data) as TeacherEvent & { recent?: TeacherEvent[] };
+      if (parsed.recent) for (const r of parsed.recent) onEvent(r);
+      else onEvent(parsed);
+    } catch {
+      /* keepalive */
+    }
+  };
+  return () => es.close();
+}
+
+export const settingHints: SettingHint[] = []; // hints live in content/hints.ts (owner copy)

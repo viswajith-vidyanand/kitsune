@@ -1,0 +1,59 @@
+/** Hooks the screens share: teacher events, job polling. */
+import { useEffect, useRef, useState } from "react";
+import { engine, teacherEvents } from "./api/engine";
+import type { JobSnapshot, TeacherEvent } from "@learnsmith/core";
+
+/** Subscribe to the teacher event stream; returns the latest event. */
+export function useTeacherEvents(): TeacherEvent | null {
+  const [latest, setLatest] = useState<TeacherEvent | null>(null);
+  useEffect(() => teacherEvents(setLatest), []);
+  return latest;
+}
+
+/** Poll a generation job until done. Conservative cadence per the skill. */
+export function useJob(jobId: string | null): { job: JobSnapshot | null; error: string | null } {
+  const [job, setJob] = useState<JobSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!jobId) return;
+    let timer: number | undefined;
+    const tick = async () => {
+      try {
+        const j = await engine.job(jobId);
+        if (!alive.current) return;
+        setJob(j);
+        if (!j.done) timer = window.setTimeout(tick, 10_000);
+      } catch (e) {
+        if (!alive.current) return;
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    };
+    void tick();
+    return () => window.clearTimeout(timer);
+  }, [jobId]);
+  return { job, error };
+}
+
+/** One-shot fetch with loading/error state (screens wrap this). */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | null; loading: boolean; error: string | null } {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    fn().then(
+      (d) => alive && (setData(d), setError(null)),
+      (e) => alive && setError(e instanceof Error ? e.message : String(e))
+    ).finally(() => alive && setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return { data, loading, error };
+}

@@ -82,3 +82,47 @@ export async function handleGetOutline(res: ServerResponse, ctx: PlanContext, ou
   }
   json(res, 200, { success: true, outlineId, outline: row.dsl.outline });
 }
+
+/** Real lessons (id prefix les_) + their progress — Library and Player read these. */
+export async function handleListLessons(res: ServerResponse, ctx: PlanContext): Promise<void> {
+  const rows = ctx.storage.lessons.list() as { id: string; title: string; description: string; createdAt: string }[];
+  const lessons = rows
+    .filter((r) => r.id.startsWith("les_"))
+    .map((r) => {
+      const full = ctx.storage.lessons.get(r.id) as { dsl?: { modules?: { scenes: unknown[] }[]; failures?: unknown[] } } | undefined;
+      const scenes = full?.dsl?.modules?.reduce((n, m) => n + (m.scenes?.length ?? 0), 0) ?? 0;
+      const progress = ctx.storage.progress.get(r.id) as { completed: number }[];
+      return {
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        sceneCount: scenes,
+        completedScenes: progress.filter((p) => p.completed).length,
+        warnings: (full?.dsl?.failures ?? []).length,
+        createdAt: r.createdAt
+      };
+    });
+  json(res, 200, { success: true, lessons });
+}
+
+export async function handleGetLesson(res: ServerResponse, ctx: PlanContext, lessonId: string): Promise<void> {
+  const row = ctx.storage.lessons.get(lessonId) as
+    | { id: string; title: string; description: string; dsl: { modules?: unknown[]; outline?: unknown }; createdAt: string }
+    | undefined;
+  if (!row || !row.id.startsWith("les_")) {
+    json(res, 404, { success: false, error: "lesson not found" });
+    return;
+  }
+  const progress = ctx.storage.progress.get(lessonId) as { sceneId: string; completed: number; quizScore: number | null }[];
+  json(res, 200, {
+    success: true,
+    lesson: {
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      dsl: row.dsl,
+      createdAt: row.createdAt,
+      progress: progress.map((p) => ({ sceneId: p.sceneId, completed: Boolean(p.completed), quizScore: p.quizScore }))
+    }
+  });
+}

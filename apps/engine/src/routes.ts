@@ -16,7 +16,7 @@ import { ingestWebPage } from "./ingest/web.js";
 import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
-import { handlePlan, handleGetOutline, type PlanContext } from "./routes.plan.js";
+import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, type PlanContext } from "./routes.plan.js";
 import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
 import { GenerationRunner } from "./agent/runner.js";
 import { createLogger } from "./log.js";
@@ -99,6 +99,15 @@ export function createEngine(
       const outlineMatch = url.pathname.match(/^\/api\/outlines\/([\w-]+)$/);
       if (outlineMatch && req.method === "GET") {
         await handleGetOutline(res, { cfg, storage } as PlanContext, outlineMatch[1]!);
+        return;
+      }
+      if (url.pathname === "/api/lessons" && req.method === "GET") {
+        await handleListLessons(res, { cfg, storage } as PlanContext);
+        return;
+      }
+      const lessonMatch = url.pathname.match(/^\/api\/lessons\/([\w-]+)$/);
+      if (lessonMatch && req.method === "GET") {
+        await handleGetLesson(res, { cfg, storage } as PlanContext, lessonMatch[1]!);
         return;
       }
       if (url.pathname === "/api/generate" && req.method === "POST") {
