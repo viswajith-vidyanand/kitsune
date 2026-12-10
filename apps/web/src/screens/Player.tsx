@@ -8,6 +8,7 @@ import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { gradeQuestion } from "../lib/format";
+import { QuizScene } from "../components/QuizScene";
 import { db } from "../api/db";
 
 interface SceneShape {
@@ -105,13 +106,20 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
 
         {/* the scene */}
         {scene.type === "quiz" ? (
-          <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm">
-            <h2 className="font-title text-title-lg mb-gutter-xs">{scene.title}</h2>
-            <QuizBody scene={scene} answer={answer} setAnswer={setAnswer} verdict={verdict} onGrade={() => {
+          <QuizScene
+            sceneId={scene.id}
+            title={scene.title}
+            question={(((scene.content as { questions?: never[] })?.questions ?? [])[0] as never) ?? { type: "text", question: "(question missing)", answer: "", options: [] }}
+            path={scenes.map((s, i) => ({ label: `${i + 1}. ${s.title.slice(0, 20)}`, state: i < index ? "done" : i === index ? "active" : "todo" }) as const)}
+            answer={answer}
+            setAnswer={setAnswer}
+            verdict={verdict}
+            onGrade={() => {
               const q = ((scene.content as { questions?: never[] })?.questions ?? [])[0] as never;
               if (q) setVerdict(gradeQuestion(q, answer));
-            }} onNext={next} />
-          </div>
+            }}
+            onNext={next}
+          />
         ) : (
           <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm">
             <h2 className="font-title text-title-lg mb-gutter-xs">{scene.title}</h2>

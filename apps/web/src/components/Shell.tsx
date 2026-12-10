@@ -92,6 +92,7 @@ const RAIL_ITEMS = [
   { id: "library", label: "Library", icon: "local_library" },
   { id: "intake", label: "New", icon: "add_box" },
   { id: "now", label: "Now", icon: "bolt" },
+  { id: "tutor", label: "Tutor", icon: "forum" },
   { id: "settings", label: "Settings", icon: "settings" }
 ] as const;
 

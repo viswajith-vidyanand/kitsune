@@ -5,7 +5,15 @@ import { useAsync, useJob, useTeacherEvents } from "../hooks";
 
 interface ModuleRow { index: number; id: string; title: string; scenes: number; state: string }
 
-export function Now({ jobId, onPlay }: { jobId: string | null; onPlay: (lessonId: string) => void }) {
+export function Now({
+  jobId,
+  onPlay,
+  onOpenPreparing
+}: {
+  jobId: string | null;
+  onPlay: (lessonId: string) => void;
+  onOpenPreparing: () => void;
+}) {
   const { job, error } = useJob(jobId);
   const teacher = useTeacherEvents();
   const lessons = useAsync(() => engine.lessons(), [job?.done]);
@@ -45,7 +53,13 @@ export function Now({ jobId, onPlay }: { jobId: string | null; onPlay: (lessonId
                     }}
                   />
                 </div>
-                {job?.warning && (
+                {job && !job.done && (
+              <button className="self-start chip" onClick={onOpenPreparing}>
+                See the workbench
+              </button>
+            )}
+
+            {job?.warning && (
                   <p className="font-mono text-mono-sm" style={{ color: "var(--color-honey)" }}>
                     {job.warning}
                   </p>

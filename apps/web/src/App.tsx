@@ -1,7 +1,7 @@
 ﻿/**
- * Kitsune shell — Step 8 integration build. Functional screens on live data,
- * structured so the owner's ported mockups (design/) replace the internals.
- * Router is hash-based (no extra dep) and matches the rail in BUILD.md.
+ * Kitsune shell. Route map matches the owner's 16 mockups:
+ *   setup(1-5) → library → intake → plan → now → player(quiz/video) → recap
+ *   · tutor · settings
  */
 import { useEffect, useState } from "react";
 import { TitleBar, AppRail } from "./components/Shell";
@@ -9,38 +9,38 @@ import { Setup } from "./screens/Setup";
 import { Library } from "./screens/Library";
 import { NewClassroom } from "./screens/NewClassroom";
 import { PlanReview } from "./screens/PlanReview";
+import { ModulePreparing } from "./screens/ModulePreparing";
 import { Now } from "./screens/Now";
 import { Player } from "./screens/Player";
+import { SessionRecap } from "./screens/SessionRecap";
+import { TutorChat } from "./screens/TutorChat";
 import { Settings } from "./screens/Settings";
 import { engine } from "./api/engine";
 import { inTauri } from "./api/db";
 
-type Route = "library" | "intake" | "plan" | "now" | "player" | "settings";
+type Route =
+  | "library"
+  | "intake"
+  | "plan"
+  | "preparing"
+  | "now"
+  | "player"
+  | "recap"
+  | "tutor"
+  | "settings";
+
+const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "tutor", "settings"];
 
 function route(): Route {
   const h = location.hash.replace("#/", "") as Route;
-  return ["library", "intake", "plan", "now", "player", "settings"].includes(h) ? h : "library";
+  return ROUTES.includes(h) ? h : "library";
 }
 
 export function App() {
   const [view, setView] = useState<Route>(route);
-  const [status, setStatus] = useStateStatus();
+  const [status, setStatus] = useState("llama.cpp · connecting");
   const [setupDone, setSetupDone] = useState(() => localStorage.getItem("kitsune.setup") === "done");
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-
-  if (!setupDone) {
-    return (
-      <div className="app-grid app-grid-setup">
-        <TitleBar status={status} progress="Setup" onToggleTheme={() => { const d = !dark; setDark(d); document.documentElement.classList.toggle("dark", d); }} isDark={dark} />
-        <Setup
-          onDone={() => {
-            localStorage.setItem("kitsune.setup", "done");
-            setSetupDone(true);
-          }}
-        />
-      </div>
-    );
-  }
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [outlineId, setOutlineId] = useState<string | null>(null);
@@ -68,18 +68,39 @@ export function App() {
     setView(v);
   };
 
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+  };
+
+  /* first run: the owner's 5-step setup arc */
+  if (!setupDone) {
+    return (
+      <div className="app-grid app-grid-setup">
+        <TitleBar status={status} progress="Setup" onToggleTheme={toggleTheme} isDark={dark} />
+        <Setup
+          onDone={() => {
+            localStorage.setItem("kitsune.setup", "done");
+            setSetupDone(true);
+          }}
+        />
+      </div>
+    );
+  }
+
+  const immersive = view === "player" || view === "preparing" || view === "recap";
+
   return (
-    <div className={view === "player" ? "app-grid app-grid-immersive" : "app-grid"}>
-      <TitleBar
-        status={status}
-        onToggleTheme={() => {
-          const next = !dark;
-          setDark(next);
-          document.documentElement.classList.toggle("dark", next);
-        }}
-        isDark={dark}
-      />
-      {view !== "player" && <AppRail active={view} onNavigate={go} badge={view === "now" && jobId ? 1 : 0} />}
+    <div className={immersive ? "app-grid app-grid-immersive" : "app-grid"}>
+      <TitleBar status={status} onToggleTheme={toggleTheme} isDark={dark} />
+      {!immersive && (
+        <AppRail
+          active={view}
+          onNavigate={go}
+          badge={view === "now" && jobId ? 1 : 0}
+        />
+      )}
       <main className="content">
         {view === "library" && (
           <Library
@@ -90,6 +111,7 @@ export function App() {
             onNew={() => go("intake")}
           />
         )}
+
         {view === "intake" && (
           <NewClassroom
             onPlanned={(p) => {
@@ -99,27 +121,58 @@ export function App() {
             }}
           />
         )}
-        {view === "plan" && plan && (
-          <PlanReview
-            plan={plan}
-            onGenerate={async () => {
-              const g = await engine.generate({ outlineId: outlineId!, outline: plan.outline });
-              setJobId(g.jobId);
-              go("now");
+
+        {view === "plan" &&
+          (plan ? (
+            <PlanReview
+              plan={plan}
+              onBack={() => go("intake")}
+              onGenerate={async () => {
+                const g = await engine.generate({ outlineId: outlineId!, outline: plan.outline });
+                setJobId(g.jobId);
+                go("now");
+              }}
+            />
+          ) : (
+            <p className="p-8">No plan yet — create a classroom first.</p>
+          ))}
+
+        {view === "now" && (
+          <Now
+            jobId={jobId}
+            onPlay={(id) => {
+              setLessonId(id);
+              go("player");
+            }}
+            onOpenPreparing={() => go("preparing")}
+          />
+        )}
+
+        {view === "preparing" && (
+          <ModulePreparing
+            moduleIndex={0}
+            moduleTitle={plan?.outline.modules[1]?.title ?? "Building"}
+            onBack={() => go("library")}
+          />
+        )}
+
+        {view === "player" && lessonId && <Player lessonId={lessonId} onExit={() => go("recap")} />}
+
+        {view === "recap" && lessonId && (
+          <SessionRecap
+            lessonId={lessonId}
+            onContinue={() => {
+              go("library");
             }}
           />
         )}
-        {view === "now" && <Now jobId={jobId} onPlay={(id) => { setLessonId(id); go("player"); }} />}
-        {view === "player" && lessonId && <Player lessonId={lessonId} onExit={() => go("library")} />}
+
+        {view === "tutor" && <TutorChat lessonId={lessonId} />}
+
         {view === "settings" && <Settings />}
-        {view === "plan" && !plan && <p className="p-8">No plan yet — create a classroom first.</p>}
       </main>
     </div>
   );
 }
 
 type PlanRequest = Awaited<ReturnType<typeof engine.plan>>;
-
-function useStateStatus(): [string, (s: string) => void] {
-  return useState("llama.cpp · connecting");
-}
