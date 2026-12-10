@@ -3,7 +3,19 @@
  * (design/stitch_character_sprite_animation_frames/library_home/code.html):
  * custom 40px titlebar, 224px rail, Material Symbols icons, token classes.
  */
-export function TitleBar({ status }: { status: string }) {
+export function TitleBar({
+  status,
+  progress,
+  onToggleTheme,
+  isDark,
+  onWindow
+}: {
+  status: string;
+  progress?: string;
+  onToggleTheme?: () => void;
+  isDark?: boolean;
+  onWindow?: (action: "minimize" | "maximize" | "close") => void;
+}) {
   return (
     <header
       className="titlebar h-10 shrink-0 px-gutter-md bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md select-none"
@@ -30,14 +42,47 @@ export function TitleBar({ status }: { status: string }) {
           </svg>
         </span>
         <span className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Kitsune</span>
-        <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Study Harness
-        </span>
+        {!progress && (
+          <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Study Harness
+          </span>
+        )}
+        {progress && (
+          <span className="font-mono text-mono-sm px-gutter-md py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            {progress}
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant">
-        <span className="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true" />
-        <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">{status}</span>
+      <div className="flex items-center gap-gutter-sm">
+        <div className="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant">
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true" />
+          <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">{status}</span>
+        </div>
+        {onToggleTheme && (
+          <button
+            onClick={onToggleTheme}
+            aria-label="Toggle theme"
+            className="w-8 h-8 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center transition-transform active:scale-95"
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              {isDark ? "light_mode" : "dark_mode"}
+            </span>
+          </button>
+        )}
+        {onWindow && (
+          <div className="flex items-center gap-gutter-xs pl-gutter-xs border-l border-light-outline-variant dark:border-dark-outline-variant">
+            <button onClick={() => onWindow("minimize")} aria-label="Minimize window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">remove</span>
+            </button>
+            <button onClick={() => onWindow("maximize")} aria-label="Maximize window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">crop_square</span>
+            </button>
+            <button onClick={() => onWindow("close")} aria-label="Close window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors duration-state-change">
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

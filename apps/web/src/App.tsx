@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { TitleBar, AppRail } from "./components/Shell";
+import { Setup } from "./screens/Setup";
 import { Library } from "./screens/Library";
 import { NewClassroom } from "./screens/NewClassroom";
 import { PlanReview } from "./screens/PlanReview";
@@ -23,7 +24,23 @@ function route(): Route {
 
 export function App() {
   const [view, setView] = useState<Route>(route);
-  const [status, setStatus] = useState("llama.cpp · connecting");
+  const [status, setStatus] = useStateStatus();
+  const [setupDone, setSetupDone] = useState(() => localStorage.getItem("kitsune.setup") === "done");
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+
+  if (!setupDone) {
+    return (
+      <div className="app-grid app-grid-setup">
+        <TitleBar status={status} progress="Setup" onToggleTheme={() => { const d = !dark; setDark(d); document.documentElement.classList.toggle("dark", d); }} isDark={dark} />
+        <Setup
+          onDone={() => {
+            localStorage.setItem("kitsune.setup", "done");
+            setSetupDone(true);
+          }}
+        />
+      </div>
+    );
+  }
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [outlineId, setOutlineId] = useState<string | null>(null);
@@ -53,7 +70,15 @@ export function App() {
 
   return (
     <div className={view === "player" ? "app-grid app-grid-immersive" : "app-grid"}>
-      <TitleBar status={status} />
+      <TitleBar
+        status={status}
+        onToggleTheme={() => {
+          const next = !dark;
+          setDark(next);
+          document.documentElement.classList.toggle("dark", next);
+        }}
+        isDark={dark}
+      />
       {view !== "player" && <AppRail active={view} onNavigate={go} badge={view === "now" && jobId ? 1 : 0} />}
       <main className="content">
         {view === "library" && (
@@ -94,3 +119,7 @@ export function App() {
 }
 
 type PlanRequest = Awaited<ReturnType<typeof engine.plan>>;
+
+function useStateStatus(): [string, (s: string) => void] {
+  return useState("llama.cpp · connecting");
+}

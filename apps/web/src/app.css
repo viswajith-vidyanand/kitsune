@@ -43,6 +43,18 @@ body,
   background: var(--color-dark-background);
 }
 
+/* setup arc: centered, no rail */
+.app-grid-setup {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "titlebar"
+    "content";
+}
+.app-grid-setup .content {
+  display: flex;
+  flex-direction: column;
+}
+
 /* immersive player: no rail (their the_player_classroom mockup) */
 .app-grid-immersive {
   grid-template-columns: 1fr;
