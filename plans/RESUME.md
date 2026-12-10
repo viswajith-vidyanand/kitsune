@@ -1,8 +1,45 @@
-# Session state — resume here (2026-12-10)
+# Session state — resume here (2026-12-10, evening)
 
 ## Where we are
-Blueprint: `plans/learnsmith-mvp.md`. Done: **Steps 0–6** (foundation, tools, model/probe,
-SQLite, ingestion, skills+events+queue, outline/plan). **Next: Step 7 — scene generation.**
+Blueprint: `plans/learnsmith-mvp.md`. Done: **Steps 0–7** — foundation, tools, model/probe,
+SQLite, ingestion (files/YouTube/web), skills+teacher events, outline/plan, and **scene
+generation** (OpenMAIC engine + local AICallFn, staggered background runner, jobs API).
+
+## Live facts worth knowing
+- Step 6 plan smoke: 4 modules × 4 scenes exam-weighted in 139s (via repair path).
+- Step 7 generate smoke: 1 module (1 derivation slide + 1 quiz) built in ~6 min on the GPU —
+  **≈150–200s per scene**, not the 60s the model assumed. Slide-with-derivation scenes are the
+  heavy ones (long structured output). ETA constant (`TOKENS_PER_SCENE = 2500`) is optimistic;
+  real scenes run ~6000–9000 tokens incl. reasoning → recalibrate from the first real lesson
+  (ui-spec §6: measure, don't promise) before showing ETAs to users.
+- A killed mid-build engine leaves the job `running` → Rust boot sweep marks it failed; partial
+  lessons already persisted survive (verified).
+
+## Resume commands (Windows, from repo root)
+
+```powershell
+# 1. model server (GPU) — ~20s to load
+apps\desktop\binaries\tools\llama-server.exe -m apps\desktop\binaries\tools\models\qwen3-8b-q4_k_m.gguf `
+  -c 16384 --fit off -ngl auto -ctk q8_0 -ctv q8_0 --host 127.0.0.1 --port 8080
+# 2. engine (DB + routes) — another terminal
+pnpm dev:engine          # http://127.0.0.1:8781/health
+# 3. tests any time
+pnpm --filter @learnsmith/engine test    # 46 engine + 4 rust (cargo test in apps/desktop/src-tauri)
+```
+
+## Step 8 target (next session)
+UI integration: `POST /api/generate` + `GET /api/jobs/:id` are live — bind **Now** (jobs),
+**Player** (`GET /api/lessons/:id` renders `dsl.modules[].scenes[]` with the renderer +
+TeacherSprite), **QuizScene** (deterministic grading on `content`), and the ModulePreparing
+state from the job's `modulesReady/modulesTotal`.
+
+## Pending owner items (UI, your lane)
+- Art decisions: fox retint to terracotta tokens, mascot, setup-intro copy, module-preparing visual
+- Port continues per `apps/web/BUILD.md` v2 (shell → Hintable → Setup arc → Library → NewClassroom)
+
+## Process hygiene
+Engine stopped at session end. If ports 8080/8781 are in use by a zombie:
+`Get-NetTCPConnection -LocalPort 8080,8781 | % { Stop-Process -Id $_.OwningProcess -Force }`.
 
 Last live proof: upload `feedback-in-amplifiers.pdf` → `POST /api/plan` → 4 modules × 4 scenes,
 exam-weighted, per-module ETAs (~190s/module), in 139s on qwen3:8b @44 tok/s.
