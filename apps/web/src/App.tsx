@@ -4,8 +4,7 @@
  * Router is hash-based (no extra dep) and matches the rail in BUILD.md.
  */
 import { useEffect, useState } from "react";
-import { TitleBar } from "./components/TitleBar";
-import { AppRail } from "./components/AppRail";
+import { TitleBar, AppRail } from "./components/Shell";
 import { Library } from "./screens/Library";
 import { NewClassroom } from "./screens/NewClassroom";
 import { PlanReview } from "./screens/PlanReview";
@@ -24,11 +23,11 @@ function route(): Route {
 
 export function App() {
   const [view, setView] = useState<Route>(route);
-  const [status, setStatus] = useState("engine · connecting");
+  const [status, setStatus] = useState("llama.cpp · connecting");
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [outlineId, setOutlineId] = useState<string | null>(null);
-  const [plan, setPlan] = useState<Awaited<ReturnType<typeof engine.plan>> | null>(null);
+  const [plan, setPlan] = useState<PlanRequest | null>(null);
 
   useEffect(() => {
     const onHash = () => setView(route());
@@ -39,8 +38,8 @@ export function App() {
   useEffect(() => {
     const ping = () =>
       engine
-        .health()
-        .then((h) => setStatus(`engine ${h.version} · ${inTauri() ? "native" : "browser"}`))
+        .config()
+        .then((c) => setStatus(`${c.modelName} · ctx ${c.contextLen} · ${inTauri() ? "native" : "browser"}`))
         .catch(() => setStatus("engine · offline"));
     void ping();
     const t = setInterval(ping, 15_000);
@@ -55,11 +54,7 @@ export function App() {
   return (
     <div className="app-grid">
       <TitleBar status={status} />
-      <AppRail
-        active={view}
-        onNavigate={go}
-        badge={view === "now" && jobId ? 1 : 0}
-      />
+      <AppRail active={view} onNavigate={go} badge={view === "now" && jobId ? 1 : 0} />
       <main className="content">
         {view === "library" && (
           <Library
@@ -67,6 +62,7 @@ export function App() {
               setLessonId(id);
               go("player");
             }}
+            onNew={() => go("intake")}
           />
         )}
         {view === "intake" && (
@@ -96,3 +92,5 @@ export function App() {
     </div>
   );
 }
+
+type PlanRequest = Awaited<ReturnType<typeof engine.plan>>;
