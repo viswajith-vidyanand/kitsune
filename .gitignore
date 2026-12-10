@@ -13,3 +13,6 @@ apps/engine/.learnsmith/
 .sprite-tmp/
 dist/
 *.log
+
+apps/.learnsmith/
+**/.learnsmith/

@@ -35,7 +35,7 @@ export interface EngineConfig {
   apiKey?: string;
 }
 
-const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export function loadConfig(env = process.env): EngineConfig {
   return {
