@@ -32,7 +32,7 @@ export interface EngineStorage {
   };
   jobs: {
     add: (id: string, kind: string) => void;
-    update: (id: string, state: string, progress: unknown) => void;
+    update: (id: string, state: string, progress: unknown, result?: unknown) => void;
     get: (id: string) => unknown;
   };
   lessons: {
@@ -106,12 +106,13 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
 
   const jobs = {
     add: (id: string, kind: string) =>
-      db.prepare("INSERT INTO jobs (id, type, state, progress_json, created_at, updated_at) VALUES (?,?,'queued','{}',?,?)")
+      db.prepare("INSERT OR IGNORE INTO jobs (id, type, state, progress_json, created_at, updated_at) VALUES (?,?,'queued','{}',?,?)")
         .run(id, kind, new Date().toISOString(), new Date().toISOString()),
-    update: (id: string, state: string, progress: unknown) =>
-      db.prepare("UPDATE jobs SET state=?, progress_json=?, updated_at=? WHERE id=?").run(
+    update: (id: string, state: string, progress: unknown, result?: unknown) =>
+      db.prepare("UPDATE jobs SET state=?, progress_json=?, result_json=?, updated_at=? WHERE id=?").run(
         state,
         JSON.stringify(progress ?? {}),
+        result === undefined ? null : JSON.stringify(result),
         new Date().toISOString(),
         id
       ),

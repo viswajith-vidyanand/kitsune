@@ -11,18 +11,22 @@
 import { loadConfig } from "./config.js";
 import { createEngine } from "./routes.js";
 import { TeacherEventBus } from "./teacher/events.js";
+import { GenerationRunner } from "./agent/runner.js";
+import { openDb } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { createLogger } from "./log.js";
 
 const log = createLogger("engine");
 const cfg = loadConfig();
 const bus = new TeacherEventBus();
+const storage = openDb();
+const runner = new GenerationRunner(storage, cfg, bus);
 
 loadSkills().then(({ skills, errors }) => {
   if (errors.length) log.warn("skill load errors", errors);
   log.info(`skills loaded: ${skills.map((s) => s.id).join(", ") || "(none)"}`);
 });
 
-createEngine(cfg, undefined, bus).listen(cfg.port, "127.0.0.1", () => {
+createEngine(cfg, storage, bus, runner).listen(cfg.port, "127.0.0.1", () => {
   log.info(`ready on http://127.0.0.1:${cfg.port} — model ${cfg.modelName} @ ${cfg.modelBaseUrl} (ctx ${cfg.contextLen})`);
 });

@@ -17,6 +17,8 @@ import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
 import { handlePlan, handleGetOutline, type PlanContext } from "./routes.plan.js";
+import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
+import { GenerationRunner } from "./agent/runner.js";
 import { createLogger } from "./log.js";
 
 const execFileAsync = promisify(execFile);
@@ -59,8 +61,10 @@ async function systemInfo() {
 export function createEngine(
   cfg: EngineConfig,
   storage: EngineStorage = openDb(),
-  bus = new TeacherEventBus()
+  bus = new TeacherEventBus(),
+  runner?: GenerationRunner
 ) {
+  const generateCtx = (): GenerateContext => ({ cfg, storage, runner: runner! });
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${cfg.port}`);
     try {
@@ -95,6 +99,19 @@ export function createEngine(
       const outlineMatch = url.pathname.match(/^\/api\/outlines\/([\w-]+)$/);
       if (outlineMatch && req.method === "GET") {
         await handleGetOutline(res, { cfg, storage } as PlanContext, outlineMatch[1]!);
+        return;
+      }
+      if (url.pathname === "/api/generate" && req.method === "POST") {
+        if (!runner) {
+          json(res, 500, { success: false, error: "generation runner not wired" });
+          return;
+        }
+        await handleGenerate(req, res, generateCtx());
+        return;
+      }
+      const jobMatch = url.pathname.match(/^\/api\/jobs\/([\w-]+)$/);
+      if (jobMatch && req.method === "GET") {
+        await handleGetJob(res, generateCtx(), jobMatch[1]!);
         return;
       }
       if (url.pathname === "/api/formats") {
