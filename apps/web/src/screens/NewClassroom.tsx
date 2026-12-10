@@ -1,16 +1,24 @@
-/** NewClassroom — sources + requirement, then the planner (BUILD.md port #7). */
+/** NewClassroom — ported from the owner's new_classroom mockup (max-w-5xl,
+ *  fox w-28, source tabs, requirement card) with live upload/ingest + plan. */
 import { useState } from "react";
 import { engine } from "../api/engine";
+import { useAsync, useTeacherEvents } from "../hooks";
 import type { DocumentRecord } from "@learnsmith/core";
-import { useAsync } from "../hooks";
+
+const TABS = [
+  { id: "files", label: "Files", icon: "upload_file" },
+  { id: "link", label: "YouTube / link", icon: "link" },
+  { id: "topic", label: "Just a topic", icon: "lightbulb" }
+] as const;
 
 export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnType<typeof engine.plan>>) => void }) {
   const [requirement, setRequirement] = useState("");
-  const [tab, setTab] = useState<"files" | "link" | "topic">("files");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("files");
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const formats = useAsync(() => engine.formats(), []);
+  const teacher = useTeacherEvents();
 
   const refresh = () => engine.documents().then(setDocs).catch(() => {});
   useState(() => void refresh());
@@ -30,106 +38,124 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
     }
   };
 
-  const addLink = async (url: string) => {
-    if (!url.trim()) return;
-    setBusy(url);
-    try {
-      const doc = await engine.ingestLink(url);
-      if (doc.error) setError(doc.error);
-      await refresh();
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const plan = async () => {
-    setBusy("planning");
+    setBusy("The teacher is planning…");
     setError(null);
     try {
-      const p = await engine.plan(requirement.trim(), docs.map((d) => d.id));
-      onPlanned(p);
+      onPlanned(await engine.plan(requirement.trim(), docs.map((d) => d.id)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
       setBusy(null);
     }
   };
 
   return (
-    <div className="mx-auto max-w-[980px] p-gutter-lg">
-      <h1 className="mb-1 font-display text-[22px] font-semibold">New classroom</h1>
-      <p className="mb-6 text-[13px]" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-        Give the teacher materials, or a topic — or both.
-      </p>
-
-      <div className="mb-4 flex gap-2">
-        {(["files", "link", "topic"] as const).map((t) => (
-          <button
-            key={t}
-            className="chip"
-            style={{
-              background: tab === t ? "var(--color-fox)" : "transparent",
-              color: tab === t ? "#fff" : "var(--color-dark-on-surface-variant)",
-              border: "none",
-              cursor: "pointer"
-            }}
-            onClick={() => setTab(t)}
-          >
-            {t === "files" ? "Files" : t === "link" ? "YouTube / web link" : "Just a topic"}
-          </button>
-        ))}
+    <main className="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
+      <div className="flex items-center gap-gutter-md mt-gutter-xs">
+        <canvas width={112} height={112} className="pixel-fox w-28 h-28 shrink-0" aria-hidden="true" />
+        <div>
+          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">New classroom</h1>
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {teacher?.text ?? "Give me the material — or just the topic. I'll take it from there."}
+          </p>
+        </div>
       </div>
 
-      {tab === "files" && (
-        <label
-          className="card flex h-32 cursor-pointer flex-col items-center justify-center p-4"
-          style={{ borderStyle: "dashed" }}
-        >
-          <input type="file" multiple className="hidden" onChange={(e) => e.target.files && upload(e.target.files)} />
-          <span className="font-display">Drop files here, or click to choose</span>
-          <span className="mt-1 text-[11px] gauge" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-            {formats.data?.map((f) => `${f.label} (${f.extensions.join(" ")})`).join(" · ")}
-          </span>
-        </label>
-      )}
+      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div className="flex flex-wrap gap-gutter-sm" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded transition-colors duration-state-change ${
+                tab === t.id
+                  ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+                  : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                {t.icon}
+              </span>
+              <span className="font-label text-label-lg">{t.label}</span>
+            </button>
+          ))}
+        </div>
 
-      {tab === "link" && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const input = (e.currentTarget.elements.namedItem("url") as HTMLInputElement);
-            void addLink(input.value).then(() => (input.value = ""));
-          }}
-        >
-          <input name="url" placeholder="https://youtube.com/watch?v=… or any page" className="flex-1 rounded-[8px] p-2" style={{ background: "var(--color-dark-surface-container-high)", border: "none", color: "inherit" }} />
-          <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }}>
-            Add
-          </button>
-        </form>
-      )}
+        {tab === "files" && (
+          <label
+            className="flex h-36 cursor-pointer flex-col items-center justify-center gap-gutter-xs rounded border border-dashed p-4 text-center"
+            style={{ borderColor: "var(--color-light-outline-variant)" }}
+          >
+            <input type="file" multiple className="hidden" onChange={(e) => e.target.files && upload(e.target.files)} />
+            <span className="material-symbols-outlined text-headline-lg" style={{ color: "var(--color-fox)" }} aria-hidden="true">
+              cloud_upload
+            </span>
+            <span className="font-headline text-title-lg">Drop files here, or click to choose</span>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {formats.data?.map((f) => `${f.label} (${f.extensions.join(" ")})`).join(" · ")}
+            </span>
+          </label>
+        )}
 
-      {tab === "topic" && (
-        <p className="text-[13px]" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-          No materials — the teacher will teach from its own knowledge. (Web research lands in Step 10.)
-        </p>
-      )}
+        {tab === "link" && (
+          <form
+            className="flex gap-gutter-sm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem("url") as HTMLInputElement;
+              const url = input.value.trim();
+              if (!url) return;
+              setBusy(url);
+              engine
+                .ingestLink(url)
+                .then(async (doc) => {
+                  if (doc.error) setError(doc.error);
+                  await refresh();
+                })
+                .finally(() => {
+                  setBusy(null);
+                  input.value = "";
+                });
+            }}
+          >
+            <input
+              name="url"
+              placeholder="https://youtube.com/watch?v=… or any article URL"
+              className="flex-1 rounded p-gutter-sm"
+              style={{ background: "var(--color-light-surface-container)", border: "none", color: "inherit" }}
+            />
+            <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }}>
+              Add material
+            </button>
+          </form>
+        )}
 
-      <section className="mt-6">
-        <h2 className="mb-2 font-display text-[15px]">Materials ({docs.length})</h2>
+        {tab === "topic" && (
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No materials — I'll teach from my own knowledge. Web research lands soon.
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <h2 className="font-title text-title-lg">Materials ({docs.length})</h2>
         {docs.map((d) => (
-          <div key={d.id} className="card mb-2 flex items-center justify-between p-3">
-            <div>
-              <p className="text-[13px]">{d.originalName}</p>
-              <div className="mt-1 flex gap-2">
-                <span className="chip gauge">{d.pages ?? "?"} pages</span>
+          <div key={d.id} className="flex items-center justify-between rounded bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-sm">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-lg">{d.originalName}</span>
+              <div className="flex gap-gutter-sm">
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {d.pages ?? "?"} pages · {d.textChars ?? 0} chars
+                </span>
                 {d.needsOcr && (
-                  <span className="chip" style={{ color: "var(--color-honey)" }}>
+                  <span className="font-mono text-mono-sm" style={{ color: "var(--color-honey)" }}>
                     scanned — needs OCR
                   </span>
                 )}
                 {d.error && (
-                  <span className="chip" style={{ color: "var(--color-dark-error)" }}>
+                  <span className="font-mono text-mono-sm" style={{ color: "var(--color-dark-error)" }}>
                     {d.error}
                   </span>
                 )}
@@ -140,33 +166,42 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
             </button>
           </div>
         ))}
+        {docs.length === 0 && (
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Nothing added yet.
+          </p>
+        )}
       </section>
 
-      <section className="mt-6">
-        <label className="mb-2 block font-display text-[15px]">What should this classroom teach?</label>
+      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+        <h2 className="font-title text-title-lg">What should this classroom teach?</h2>
         <textarea
-          className="w-full rounded-[8px] p-3 text-[13px]"
+          className="w-full rounded p-gutter-md font-body text-body-md"
           rows={3}
           value={requirement}
           onChange={(e) => setRequirement(e.target.value)}
           placeholder="e.g. Teach me ECT281 Electronic Circuits for the KTU minor exam, all 4 modules, exam-focused"
-          style={{ background: "var(--color-dark-surface-container-high)", border: "none", color: "inherit" }}
+          style={{ background: "var(--color-light-surface-container)", border: "none", color: "inherit" }}
         />
+        {error && (
+          <p className="font-mono text-mono-sm" style={{ color: "var(--color-dark-error)" }}>
+            {error}
+          </p>
+        )}
+        <button
+          className="mt-gutter-xs inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change ease-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95 disabled:opacity-60"
+          disabled={!!busy || !requirement.trim()}
+          onClick={plan}
+        >
+          <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+            auto_awesome
+          </span>
+          <span className="font-label text-label-lg">{busy ?? "Start Class"}</span>
+        </button>
+        <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Planning runs on this machine — a few minutes for a full course.
+        </p>
       </section>
-
-      {error && <p className="mt-3 text-[12px]" style={{ color: "var(--color-dark-error)" }}>{error}</p>}
-
-      <button
-        className="mt-4 w-full rounded-[8px] p-3 font-display text-[15px]"
-        style={{ background: "var(--color-fox)", color: "#fff", border: "none", cursor: "pointer", opacity: busy ? 0.6 : 1 }}
-        disabled={!!busy || !requirement.trim()}
-        onClick={plan}
-      >
-        {busy ? busy : "Start Class →"}
-      </button>
-      <p className="mt-2 text-center text-[11px] gauge" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-        The teacher plans the modules on this machine — this takes a few minutes.
-      </p>
-    </div>
+    </main>
   );
 }

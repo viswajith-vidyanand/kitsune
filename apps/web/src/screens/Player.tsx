@@ -1,110 +1,151 @@
 /**
- * Player — the classroom (BUILD.md port #9/#10). Scene-by-scene with
- * deterministic quiz grading, progress write-back, and the teacher-event
- * subscription your <TeacherSprite> will consume (port #3 of ui-spec §13).
+ * Player — ported from the owner's the_player_classroom mockup: immersive
+ * full-bleed (no rail), 240px teacher stage left + scene right, scene rail,
+ * deterministic quiz grading, progress write-back, teacher events driving
+ * the sprite.
  */
 import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { gradeQuestion } from "../lib/format";
-import { inTauri, db } from "../api/db";
+import { db } from "../api/db";
 
 interface SceneShape {
   id: string;
   type: string;
   title: string;
   content?: { questions?: unknown[] };
+  actions?: unknown[];
 }
 
-export function Player({ lessonId }: { lessonId: string }) {
+export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => void }) {
   const { data, loading, error } = useAsync(() => engine.lesson(lessonId), [lessonId]);
   const teacher = useTeacherEvents();
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState("");
   const [verdict, setVerdict] = useState<{ correct: boolean; review: boolean; explanation: string } | null>(null);
 
-  if (loading) return <p className="p-8 gauge">opening the classroom…</p>;
-  if (error || !data) return <p className="p-8" style={{ color: "var(--color-dark-error)" }}>{error ?? "lesson not found"}</p>;
+  if (loading) {
+    return (
+      <main className="flex-1 flex items-center justify-center">
+        <p className="font-mono text-mono-sm">opening the classroom…</p>
+      </main>
+    );
+  }
+  if (error || !data) {
+    return (
+      <main className="flex-1 p-gutter-lg">
+        <p style={{ color: "var(--color-dark-error)" }}>{error ?? "lesson not found"}</p>
+      </main>
+    );
+  }
 
-  const scenes = (data.lesson.dsl?.modules ?? []).flatMap(
-    (m: { scenes: SceneShape[] }) => m.scenes ?? []
-  ) as SceneShape[];
-  const scene = scenes[Math.min(index, scenes.length - 1)];
+  const scenes = (data.lesson.dsl?.modules ?? []).flatMap((m: { scenes: SceneShape[] }) => m.scenes ?? []) as SceneShape[];
+  const scene = scenes[Math.min(index, Math.max(scenes.length - 1, 0))];
   const done = data.lesson.progress.filter((p) => p.completed).length;
 
-  const advance = () => {
+  const next = () => {
     db.setProgress(lessonId, scene.id, true).catch(() => {});
     setAnswer("");
     setVerdict(null);
-    setIndex((i) => Math.min(i + 1, scenes.length - 1));
+    setIndex((i) => Math.min(i + 1, Math.max(scenes.length - 1, 0)));
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b p-3" style={{ borderColor: "var(--color-dark-outline-variant)" }}>
-        <span className="font-display text-[14px]">{data.lesson.title}</span>
-        <span className="gauge text-[11px]">
-          {index + 1}/{scenes.length} · {done} done
+    <main className="relative flex-1 p-gutter-lg max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-gutter-lg items-start">
+      {/* the teacher's stage — the owner's <TeacherSprite> mounts on this canvas */}
+      <aside className="lg:min-h-[420px] flex flex-col justify-start items-center gap-gutter-sm">
+        <canvas width={176} height={176} className="pixel-fox w-44 h-44" aria-hidden="true" />
+        <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm text-center">
+          <p className="font-label text-label-sm">{teacher?.text ?? teacher?.type ?? "Ready when you are."}</p>
+        </div>
+        <span
+          className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm"
+          style={{ background: "var(--color-light-primary-container)", color: "var(--color-light-on-primary-container)" }}
+        >
+          {teacher ? teacher.type : "idle"}
         </span>
-      </div>
+      </aside>
 
-      <div className="flex flex-1 gap-4 p-6">
-        {/* the stage: the teacher's side (your ported <TeacherSprite> mounts here) */}
-        <div className="flex w-[280px] shrink-0 flex-col items-center justify-end">
-          <div
-            className="w-36 h-36 rounded-[12px]"
-            style={{ background: "var(--color-dark-surface-container)", border: "1px solid var(--color-dark-outline-variant)" }}
-          >
-            {/* TeacherSprite port lands here — events below are its drivers */}
+      <section className="flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {index + 1}/{scenes.length} · {done} done
+            </p>
+            <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">{scene.title}</h1>
           </div>
-          <span className="chip mt-3" style={{ background: "var(--color-dark-primary-container)", color: "var(--color-dark-on-primary-container)" }}>
-            {teacher ? teacher.type : "idle"}
-          </span>
+          <button className="chip" onClick={onExit}>
+            Leave
+          </button>
+        </div>
+
+        {/* scene rail */}
+        <div className="flex gap-gutter-xs overflow-x-auto pb-1">
+          {scenes.map((s, i) => (
+            <button
+              key={s.id}
+              onClick={() => {
+                setIndex(i);
+                setAnswer("");
+                setVerdict(null);
+              }}
+              className="shrink-0 rounded px-gutter-sm py-gutter-xs font-mono text-mono-sm"
+              style={{
+                background: i === index ? "var(--color-fox)" : "var(--color-light-surface-container)",
+                color: i === index ? "#fff" : "var(--color-light-on-surface-variant)",
+                border: "none",
+                cursor: "pointer"
+              }}
+            >
+              {i + 1}. {s.title.slice(0, 18)}
+            </button>
+          ))}
         </div>
 
         {/* the scene */}
-        <div className="flex-1">
-          {scene.type === "quiz" ? (
-            <div className="card p-5">
-              <p className="font-display text-[15px]">{scene.title}</p>
-              <QuizBody
-                scene={scene}
-                answer={answer}
-                setAnswer={setAnswer}
-                verdict={verdict}
-                onGrade={() => {
-                  const q = ((scene.content as { questions?: never[] })?.questions ?? [])[0] as never;
-                  if (q) setVerdict(gradeQuestion(q, answer));
-                }}
-                onNext={advance}
-              />
-            </div>
-          ) : (
-            <div className="card p-5">
-              <p className="font-display text-[15px]">{scene.title}</p>
-              <p className="mt-2 text-[13px]" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-                {scene.type === "slide" ? "Slide scene — renders via @openmaic/renderer in the port." : `${scene.type} scene.`}
-              </p>
-              <p className="mt-3 text-[12px] gauge" style={{ color: "var(--color-dark-on-surface-variant)" }}>
-                {inTauri() ? "native" : "browser"} · actions: {(scene as unknown as { actions?: unknown[] }).actions?.length ?? 0}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
+        {scene.type === "quiz" ? (
+          <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm">
+            <h2 className="font-title text-title-lg mb-gutter-xs">{scene.title}</h2>
+            <QuizBody scene={scene} answer={answer} setAnswer={setAnswer} verdict={verdict} onGrade={() => {
+              const q = ((scene.content as { questions?: never[] })?.questions ?? [])[0] as never;
+              if (q) setVerdict(gradeQuestion(q, answer));
+            }} onNext={next} />
+          </div>
+        ) : (
+          <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm">
+            <h2 className="font-title text-title-lg mb-gutter-xs">{scene.title}</h2>
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {scene.type === "slide"
+                ? "Slide scene — the renderer port (@openmaic/renderer) mounts here with your design."
+                : `${scene.type} scene.`}
+            </p>
+            <p className="mt-2 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {scene.actions?.length ?? 0} teaching actions · {scene.id}
+            </p>
+            <button className="mt-4 chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={next}>
+              Next scene →
+            </button>
+          </div>
+        )}
 
-      <div className="flex items-center justify-between border-t p-3" style={{ borderColor: "var(--color-dark-outline-variant)" }}>
-        <button className="chip" onClick={() => setIndex((i) => Math.max(0, i - 1))}>← Back</button>
-        <div className="flex gap-1">
-          {scenes.map((s, i) => (
-            <span key={s.id} className="h-1.5 w-6 rounded-full" style={{ background: i <= index ? "var(--color-fox)" : "var(--color-dark-surface-container-highest)" }} />
-          ))}
+        <div className="flex justify-between">
+          <button
+            className="chip"
+            onClick={() => {
+              setIndex((i) => Math.max(0, i - 1));
+              setAnswer("");
+              setVerdict(null);
+            }}
+          >
+            ← Back
+          </button>
+          <button className="chip" onClick={next}>
+            Next →
+          </button>
         </div>
-        <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={advance}>
-          Next →
-        </button>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }
 
@@ -126,40 +167,67 @@ function QuizBody({
   const q = ((scene.content as { questions?: never[] })?.questions ?? [])[0] as
     | { type: string; question: string; options?: string[] }
     | undefined;
-  if (!q) return <p className="mt-2 text-[12px]">(quiz content missing)</p>;
+  if (!q) return <p className="font-mono text-mono-sm">(quiz content missing)</p>;
   return (
-    <div className="mt-3">
-      <p>{q.question}</p>
+    <div className="flex flex-col gap-gutter-sm">
+      <p className="font-body text-body-lg">{q.question}</p>
       {q.options?.length ? (
-        <div className="mt-3 grid gap-2">
-          {q.options.map((o, i) => (
-            <button
-              key={o}
-              className="chip text-left"
-              style={{
-                borderColor: verdict && answer === String.fromCharCode(65 + i) ? "var(--color-fox)" : "var(--color-dark-outline-variant)"
-              }}
-              onClick={() => setAnswer(String.fromCharCode(65 + i))}
-            >
-              {String.fromCharCode(65 + i)}. {o}
-              {verdict && answer === String.fromCharCode(65 + i) && (verdict.correct ? " ✓" : " ✗")}
-            </button>
-          ))}
+        <div className="grid gap-gutter-sm">
+          {q.options.map((o, i) => {
+            const letter = String.fromCharCode(65 + i);
+            const picked = answer === letter;
+            const show = verdict && picked;
+            return (
+              <button
+                key={o}
+                onClick={() => setAnswer(letter)}
+                className="flex items-center gap-gutter-sm rounded p-gutter-sm text-left transition-colors duration-state-change"
+                style={{
+                  background: show ? (verdict.correct ? "var(--color-light-secondary-container)" : "var(--color-light-error-container)") : "var(--color-light-surface-container)",
+                  border: `1px solid ${picked ? "var(--color-fox)" : "transparent"}`,
+                  cursor: "pointer",
+                  color: "inherit"
+                }}
+              >
+                <span className="font-mono text-mono-sm">{letter}.</span>
+                <span className="font-label text-label-lg">{o}</span>
+                {show && <span className="ml-auto">{verdict.correct ? "✓" : "✗"}</span>}
+              </button>
+            );
+          })}
         </div>
       ) : (
-        <input className="mt-3 w-full rounded-[8px] p-2" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="your answer" style={{ background: "var(--color-dark-surface-container-high)", border: "none", color: "inherit" }} />
+        <input
+          className="rounded p-gutter-sm"
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          placeholder="your answer"
+          style={{ background: "var(--color-light-surface-container)", border: "none", color: "inherit" }}
+        />
       )}
       {!verdict ? (
-        <button className="mt-3 chip" style={{ background: "var(--color-sage)", color: "#fff", border: "none" }} onClick={onGrade} disabled={!answer}>
-          Submit answer
+        <button
+          className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary self-start transition-transform duration-state-change active:scale-95 disabled:opacity-60"
+          onClick={onGrade}
+          disabled={!answer}
+        >
+          <span className="font-label text-label-lg">Submit answer</span>
         </button>
       ) : (
-        <div className="mt-3 rounded-[8px] p-3" style={{ background: verdict.correct ? "var(--color-dark-secondary-container)" : "var(--color-dark-error-container)", color: "var(--color-dark-on-surface)" }}>
-          <p className="font-display">
+        <div
+          className="rounded p-gutter-md"
+          style={{
+            background: verdict.correct ? "var(--color-light-secondary-container)" : "var(--color-light-error-container)",
+            color: verdict.correct ? "var(--color-light-on-secondary-container)" : "var(--color-light-on-error-container)"
+          }}
+        >
+          <p className="font-headline text-title-lg">
             {verdict.correct ? "Correct!" : verdict.review ? "Let's look at this one again" : "Not quite"}
           </p>
-          {verdict.explanation && <p className="mt-1 text-[13px]">{verdict.explanation}</p>}
-          <button className="mt-2 chip" onClick={onNext}>Next scene →</button>
+          {verdict.explanation && <p className="mt-1 font-body text-body-md">{verdict.explanation}</p>}
+          <button className="mt-2 chip" onClick={onNext}>
+            Next scene →
+          </button>
         </div>
       )}
     </div>

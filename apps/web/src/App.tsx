@@ -52,9 +52,9 @@ export function App() {
   };
 
   return (
-    <div className="app-grid">
+    <div className={view === "player" ? "app-grid app-grid-immersive" : "app-grid"}>
       <TitleBar status={status} />
-      <AppRail active={view} onNavigate={go} badge={view === "now" && jobId ? 1 : 0} />
+      {view !== "player" && <AppRail active={view} onNavigate={go} badge={view === "now" && jobId ? 1 : 0} />}
       <main className="content">
         {view === "library" && (
           <Library
@@ -85,7 +85,7 @@ export function App() {
           />
         )}
         {view === "now" && <Now jobId={jobId} onPlay={(id) => { setLessonId(id); go("player"); }} />}
-        {view === "player" && lessonId && <Player lessonId={lessonId} />}
+        {view === "player" && lessonId && <Player lessonId={lessonId} onExit={() => go("library")} />}
         {view === "settings" && <Settings />}
         {view === "plan" && !plan && <p className="p-8">No plan yet — create a classroom first.</p>}
       </main>
