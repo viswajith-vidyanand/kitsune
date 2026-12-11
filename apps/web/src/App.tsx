@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { TitleBar, AppRail } from "./components/Shell";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Setup } from "./screens/Setup";
 import { Library } from "./screens/Library";
 import { NewClassroom } from "./screens/NewClassroom";
@@ -78,31 +79,34 @@ export function App() {
   /* first run: the owner's 5-step setup arc */
   if (!setupDone) {
     return (
-      <div className="app-grid app-grid-setup">
-        <TitleBar status={status} progress="Setup" onToggleTheme={toggleTheme} isDark={dark} />
-        <Setup
-          onDone={() => {
-            localStorage.setItem("kitsune.setup", "done");
-            setSetupDone(true);
-          }}
-        />
-      </div>
+      <ErrorBoundary>
+        <div className="app-grid app-grid-setup">
+          <TitleBar status={status} progress="Setup" onToggleTheme={toggleTheme} isDark={dark} />
+          <Setup
+            onDone={() => {
+              localStorage.setItem("kitsune.setup", "done");
+              setSetupDone(true);
+            }}
+          />
+        </div>
+      </ErrorBoundary>
     );
   }
 
   const immersive = view === "player" || view === "preparing" || view === "recap";
 
   return (
-    <div className={immersive ? "app-grid app-grid-immersive" : "app-grid"}>
-      <TitleBar status={status} onToggleTheme={toggleTheme} isDark={dark} />
-      {!immersive && (
-        <AppRail
-          active={view}
-          onNavigate={go}
-          badge={view === "now" && jobId ? 1 : 0}
-        />
-      )}
-      <main className="content">
+    <ErrorBoundary>
+      <div className={immersive ? "app-grid app-grid-immersive" : "app-grid"}>
+        <TitleBar status={status} onToggleTheme={toggleTheme} isDark={dark} />
+        {!immersive && (
+          <AppRail
+            active={view}
+            onNavigate={go}
+            badge={view === "now" && jobId ? 1 : 0}
+          />
+        )}
+        <main className="content">
         {view === "library" && (
           <Library
             onPlay={(id) => {
@@ -172,8 +176,9 @@ export function App() {
         {view === "tutor" && <TutorChat lessonId={lessonId} />}
 
         {view === "settings" && <Settings />}
-      </main>
-    </div>
+        </main>
+      </div>
+    </ErrorBoundary>
   );
 }
 
