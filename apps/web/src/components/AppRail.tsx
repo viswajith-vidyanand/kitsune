@@ -1,4 +1,4 @@
-﻿const ITEMS = [
+const ITEMS = [
   { id: "library", label: "Library" },
   { id: "intake", label: "New" },
   { id: "now", label: "Now" },

@@ -1,5 +1,5 @@
 /**
- * OMA factory (decisions: adopt @open-multi-agent/core, D2 in decisions.md §2).
+ * OMA factory (decisions: adopt @open-multi-agent/core, D2 in decisions.md Â§2).
  *
  * Local first: provider 'openai' with our llama-server baseURL (any OpenAI-
  * compatible provider works via the registry). Budgets + LoopDetector + FileStore
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import type { EngineConfig, ProviderRegistry } from "../config.js";
 import { providerConfig } from "../config.js";
 
-const CHECKPOINT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".learnsmith", "checkpoints");
+const CHECKPOINT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".kitsune", "checkpoints");
 
 export interface OmaOptions {
   maxTurnsPerAgent?: number; // OMA default 10
@@ -23,7 +23,7 @@ export interface OmaOptions {
 
 export function createOma(opts: OmaOptions = {}) {
   const mode = opts.egressPolicy ?? "offline";
-  // Budgets live on the AgentConfig (per-agent, lower scope wins) — applied when
+  // Budgets live on the AgentConfig (per-agent, lower scope wins) â€” applied when
   // the team is built in the next slice; the constructor takes provider + egress.
   return new OpenMultiAgent({
     defaultProvider: "openai",

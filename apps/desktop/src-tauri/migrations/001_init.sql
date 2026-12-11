@@ -1,4 +1,4 @@
--- LearnSmith 001: the whole app's local state. One SQLite file, no server.
+-- Kitsune 001: the whole app's local state. One SQLite file, no server.
 CREATE TABLE IF NOT EXISTS migrations (
   version     INTEGER PRIMARY KEY,
   applied_at  TEXT NOT NULL
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS skills (
   updated_at TEXT NOT NULL
 );
 
--- ui-spec §13: the teacher's memory of this learner
+-- ui-spec Â§13: the teacher's memory of this learner
 CREATE TABLE IF NOT EXISTS learner_mastery (
   user_id   TEXT NOT NULL,
   topic     TEXT NOT NULL,

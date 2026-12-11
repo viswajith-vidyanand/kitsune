@@ -1,7 +1,7 @@
 /**
- * Step 7 runner test — the background staggered builder with a SCRIPTED model
+ * Step 7 runner test â€” the background staggered builder with a SCRIPTED model
  * (monkey-patched aiCall via the runner's buildModule path): job transitions
- * planned → preparing → ready, lesson persisted per module, job ends succeeded.
+ * planned â†’ preparing â†’ ready, lesson persisted per module, job ends succeeded.
  * The real-model run is smoke-verified live (smoke/generate.ts).
  */
 import { test, before, after } from "node:test";
@@ -28,7 +28,7 @@ const cfg: EngineConfig = {
 };
 
 before(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "learnsmith-runner-"));
+  dir = await mkdtemp(path.join(tmpdir(), "kitsune-runner-"));
   process.env.LEARNSMITH_DB = path.join(dir, "test.sqlite");
   store = openDb();
 });
@@ -39,7 +39,7 @@ after(() => {
 });
 
 test("runner: 2-module outline builds serially, lesson persists, job succeeds", async () => {
-  // scripted module builder injected — no model, no network; fires the same
+  // scripted module builder injected â€” no model, no network; fires the same
   // events the real builder does so the teacher-event assertions hold
   const stub = async (
     module: { id: string; scenes: unknown[] },
@@ -70,7 +70,7 @@ test("runner: 2-module outline builds serially, lesson persists, job succeeds", 
 
   store.jobs.add("job-r1", "classroom");
   runner.start("job-r1", { outlineId: "out_r1", outline });
-  // the runner is async but detached — wait for the terminal state
+  // the runner is async but detached â€” wait for the terminal state
   for (let i = 0; i < 40; i++) {
     const job = store.jobs.get("job-r1") as { state: string } | undefined;
     if (job?.state === "succeeded" || job?.state === "failed") break;

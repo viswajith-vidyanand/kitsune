@@ -1,7 +1,7 @@
-//! LearnSmith storage core (blueprint Step 3, decisions D2/D13).
+//! Kitsune storage core (blueprint Step 3, decisions D2/D13).
 //!
 //! One SQLite file in the app data dir. Rusqlite `bundled` (no system SQLite).
-//! Startup runs migrations + the restart sweep (running/queued jobs → failed) so a
+//! Startup runs migrations + the restart sweep (running/queued jobs â†’ failed) so a
 //! killed sidecar can never leave a job "running" forever (review finding F7).
 
 use rusqlite::{params, Connection};
@@ -23,7 +23,7 @@ fn chrono_free_now() -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    // days since epoch → y/m/d (civil from inverse of days_from_civil)
+    // days since epoch â†’ y/m/d (civil from inverse of days_from_civil)
     let z = (secs / 86400) as i64 + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -81,7 +81,7 @@ impl Db {
                 |r| r.get(0),
             )
             .unwrap_or(0);
-        // (version, sql) — append here as the app grows
+        // (version, sql) â€” append here as the app grows
         let migrations: Vec<(i64, &str)> = vec![
             (1, include_str!("../migrations/001_init.sql")),
             (2, include_str!("../migrations/002_documents_text.sql"))
@@ -112,7 +112,7 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
-    /// F7: a job left queued/running by a dead process can never finish — fail it.
+    /// F7: a job left queued/running by a dead process can never finish â€” fail it.
     pub fn sweep_jobs(&self) -> Result<usize, String> {
         let conn = self.conn.lock().unwrap();
         let n = conn
@@ -129,7 +129,7 @@ impl Db {
         Ok(json!({ "ok": true, "migrationsApplied": self.migrations_applied()? }))
     }
 
-    // ── documents ───────────────────────────────────────────────────────────
+    // â”€â”€ documents â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_document(&self, doc: &Value) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
@@ -191,7 +191,7 @@ impl Db {
         Ok(json!(out))
     }
 
-    // ── jobs ────────────────────────────────────────────────────────────────
+    // â”€â”€ jobs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_job(&self, id: &str, kind: &str) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
@@ -235,7 +235,7 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
-    // ── lessons ─────────────────────────────────────────────────────────────
+    // â”€â”€ lessons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_lesson(&self, lesson: &Value) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
@@ -299,7 +299,7 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
-    // ── progress ────────────────────────────────────────────────────────────
+    // â”€â”€ progress â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn set_progress(&self, lesson_id: &str, scene_id: &str, completed: bool, score: Option<f64>) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
@@ -338,7 +338,7 @@ impl Db {
     }
 }
 
-// ── Tauri commands (thin, typed wrappers) ───────────────────────────────────
+// â”€â”€ Tauri commands (thin, typed wrappers) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 #[tauri::command]
 pub fn db_health(db: tauri::State<'_, Db>) -> Result<Value, String> {
     db.health()

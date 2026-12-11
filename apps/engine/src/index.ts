@@ -1,11 +1,11 @@
 /**
- * LearnSmith engine — Step 2: model client live.
+ * Kitsune engine â€” Step 2: model client live.
  *
  * Binds 127.0.0.1 only (D13). Routes:
  *   GET  /health
  *   GET  /api/config
- *   GET  /api/system/info          (GPU/RAM/CPU — the ETA screen's hardware panel)
- *   POST /api/model/probe           (measure this machine's tok/s; ui-spec §6)
+ *   GET  /api/system/info          (GPU/RAM/CPU â€” the ETA screen's hardware panel)
+ *   POST /api/model/probe           (measure this machine's tok/s; ui-spec Â§6)
  *   GET  /api/model/probe           (cached)
  */
 import { loadConfig } from "./config.js";
@@ -28,5 +28,5 @@ loadSkills().then(({ skills, errors }) => {
 });
 
 createEngine(cfg, storage, bus, runner).listen(cfg.port, "127.0.0.1", () => {
-  log.info(`ready on http://127.0.0.1:${cfg.port} — model ${cfg.modelName} @ ${cfg.modelBaseUrl} (ctx ${cfg.contextLen})`);
+  log.info(`ready on http://127.0.0.1:${cfg.port} â€” model ${cfg.modelName} @ ${cfg.modelBaseUrl} (ctx ${cfg.contextLen})`);
 });

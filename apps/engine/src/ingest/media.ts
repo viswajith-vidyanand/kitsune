@@ -1,8 +1,8 @@
 /**
  * YouTube / video / audio ingestion (blueprint Step 4, decisions D24).
  *
- * Pipeline: yt-dlp -J (metadata incl. chapters) → yt-dlp bestaudio → ffmpeg 16k wav →
- * whisper-cli -oj (timestamped segments) → chapter alignment for the player's
+ * Pipeline: yt-dlp -J (metadata incl. chapters) â†’ yt-dlp bestaudio â†’ ffmpeg 16k wav â†’
+ * whisper-cli -oj (timestamped segments) â†’ chapter alignment for the player's
  * VideoScene. Pure helpers are exported for tests; the orchestrator spawns the
  * pinned tools from LEARNSMITH_TOOLS_DIR.
  */
@@ -105,7 +105,7 @@ export async function ingestMediaUrl(
 ): Promise<IngestResult> {
   const model =
     opts.whisperModel ?? path.join(TOOLS, "models", "ggml-large-v3-turbo-q5_0.bin");
-  const dir = await mkdtemp(path.join(tmpdir(), "learnsmith-media-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "kitsune-media-"));
   try {
     const { stdout: metaRaw } = await execFileAsync(tool("yt-dlp.exe"), ["-J", "--no-playlist", url], {
       maxBuffer: 32 * 1024 * 1024
@@ -166,7 +166,7 @@ export async function transcribeWav(
   return parseWhisperJson(JSON.parse(await readFile(outJson, "utf8")));
 }
 
-/** A local audio/video file path (already on disk) → transcript document. */
+/** A local audio/video file path (already on disk) â†’ transcript document. */
 export async function ingestLocalMedia(
   filePath: string,
   opts: { whisperModel?: string } = {}

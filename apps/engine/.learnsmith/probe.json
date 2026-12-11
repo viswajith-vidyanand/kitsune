@@ -1,0 +1,9 @@
+{
+  "qwen3-8b-q4_k_m@16384": {
+    "model": "qwen3-8b-q4_k_m",
+    "contextLen": 16384,
+    "tokPerSec": 52.7,
+    "ttftMs": 190,
+    "measuredAt": "2026-12-09T11:58:44.121Z"
+  }
+}

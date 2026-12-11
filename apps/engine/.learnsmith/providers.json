@@ -1,0 +1,25 @@
+{
+  "providers": [
+    {
+      "id": "local-llama",
+      "name": "Local llama.cpp (default)",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "models": [
+        "qwen3-8b-q4_k_m"
+      ]
+    },
+    {
+      "id": "local-ollama",
+      "name": "Local Ollama (embeddings)",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "models": [
+        "embeddinggemma-2:270m",
+        "qwen3:8b"
+      ]
+    }
+  ],
+  "slots": {
+    "chat": "local-llama",
+    "embeddings": "local-ollama"
+  }
+}

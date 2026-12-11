@@ -1,15 +1,15 @@
 /**
- * Throughput probe + ETA primitives (ui-spec §6 / blueprint Step 9 data).
+ * Throughput probe + ETA primitives (ui-spec Â§6 / blueprint Step 9 data).
  *
  * Measures the machine's REAL tok/s with the configured model and context:
- *   - tokPerSec: decode speed = completion tokens / (stream end − first delta)
+ *   - tokPerSec: decode speed = completion tokens / (stream end âˆ’ first delta)
  *   - ttftMs:    time to first streamed content delta (SSE)
  * Results are cached per (model, context) so the ETA screen re-renders instantly.
  *
- * NOTE (measured, this machine): research estimated 25–32 tok/s for an 8B Q4 on a
+ * NOTE (measured, this machine): research estimated 25â€“32 tok/s for an 8B Q4 on a
  * 6 GB laptop GPU; the actual RTX 3060 Laptop decodes at ~2.4 tok/s sustained
- * because it is thermally throttled to 900 MHz (88°C, SW thermal slowdown).
- * The app must MEASURE, never promise — this file is that honesty, in code.
+ * because it is thermally throttled to 900 MHz (88Â°C, SW thermal slowdown).
+ * The app must MEASURE, never promise â€” this file is that honesty, in code.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -31,7 +31,7 @@ const PROBE_PROMPT = [
 
 const PROBE_TOKENS = 192;
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CACHE = path.join(APP_DIR, ".learnsmith");
+const CACHE = path.join(APP_DIR, ".kitsune");
 
 async function readCache(key: string): Promise<ProbeResult | null> {
   try {
@@ -139,7 +139,7 @@ export async function cachedProbe(cfg: EngineConfig): Promise<ProbeResult | null
   return readCache(`${cfg.modelName}@${cfg.contextLen}`);
 }
 
-/** Rough token estimate for a lesson: scenes × avg tokens/scene (Step 9 real ETA uses probe). */
+/** Rough token estimate for a lesson: scenes Ã— avg tokens/scene (Step 9 real ETA uses probe). */
 export const TOKENS_PER_SCENE = 2500;
 
 export function estimateLessonEtaSeconds(opts: { scenes: number; tokPerSec: number }): number {
@@ -151,7 +151,7 @@ export function formatEta(seconds: number): string {
   if (seconds <= 0) return "unknown";
   const m = Math.floor(seconds / 60);
   if (m < 1) return "<1 min";
-  if (m < 60) return `≈ ${m} min`;
+  if (m < 60) return `â‰ˆ ${m} min`;
   const h = Math.floor(m / 60);
-  return `≈ ${h} h ${m % 60} min`;
+  return `â‰ˆ ${h} h ${m % 60} min`;
 }

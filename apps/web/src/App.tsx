@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Kitsune shell. Route map matches the owner's 16 mockups:
  *   setup(1-5) → library → intake → plan → now → player(quiz/video) → recap
  *   · tutor · settings

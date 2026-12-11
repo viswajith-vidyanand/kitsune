@@ -1,15 +1,15 @@
 /**
- * TeacherSprite — the owner's fox rig, ported from
+ * TeacherSprite â€” the owner's fox rig, ported from
  * design/stitch_character_sprite_animation_frames/fox_sprite_animations/code.html.
  *
- * 11 canvas animations, each a 4×2 frame strip. The rig auto-returns to the idle
+ * 11 canvas animations, each a 4Ã—2 frame strip. The rig auto-returns to the idle
  * hub after a non-hub animation plays through (their behavior, preserved).
- * The engine's TeacherEvent stream drives the state (ui-spec §13 mapping).
+ * The engine's TeacherEvent stream drives the state (ui-spec Â§13 mapping).
  */
 import { useEffect, useRef, useState } from "react";
-import type { TeacherEvent } from "@learnsmith/core";
+import type { TeacherEvent } from "@kitsune/core";
 
-/** 4×2 grid rects, fractional, exactly as in the owner's rig. */
+/** 4Ã—2 grid rects, fractional, exactly as in the owner's rig. */
 const GRID4X2: [number, number, number, number][] = [
   [0.0, 0.03, 0.25, 0.49],
   [0.25, 0.03, 0.25, 0.49],
@@ -37,7 +37,7 @@ const ANIMATIONS = [
 
 export type FoxState = (typeof ANIMATIONS)[number]["id"];
 
-/** TeacherEvent → rig state (ui-spec §13 map). */
+/** TeacherEvent â†’ rig state (ui-spec Â§13 map). */
 export function eventToState(e: TeacherEvent | null): FoxState {
   switch (e?.type) {
     case "speech":

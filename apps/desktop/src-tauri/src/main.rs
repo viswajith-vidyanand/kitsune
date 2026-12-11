@@ -14,7 +14,7 @@ fn main() {
                 .path()
                 .app_data_dir()
                 .map_err(|e| format!("app_data_dir: {e}"))?;
-            let db = Db::init(&dir.join("learnsmith.sqlite"))
+            let db = Db::init(&dir.join("kitsune.sqlite"))
                 .map_err(|e| format!("db init: {e}"))?;
             let swept = db.sweep_jobs().map_err(|e| e.to_string())?;
             if swept > 0 {
@@ -38,5 +38,5 @@ fn main() {
             db::db_get_progress,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running LearnSmith");
+        .expect("error while running Kitsune");
 }

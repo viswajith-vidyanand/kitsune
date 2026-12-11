@@ -1,5 +1,5 @@
 /**
- * Step 4b API tests — real engine on an ephemeral port, real SQLite in a temp
+ * Step 4b API tests â€” real engine on an ephemeral port, real SQLite in a temp
  * dir (not the app-data DB), real ingestion for txt/md (no network, no tools).
  */
 import { test, before, after } from "node:test";
@@ -16,7 +16,7 @@ let base: string;
 let dir: string;
 
 before(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "learnsmith-api-"));
+  dir = await mkdtemp(path.join(tmpdir(), "kitsune-api-"));
   process.env.LEARNSMITH_DB = path.join(dir, "test.sqlite");
   store = openDb(); // after the env var: temp DB, never the app-data one
   server = createEngine(
@@ -86,7 +86,7 @@ test("web link route served without tools (JS-thin page path): 422 + tier-2 hint
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ url: "https://en.wikipedia.org/wiki/Dark_pattern" }) // real page: should extract
   });
-  // network-dependent case: accept 201 (extracted) or a clean failure — but never a crash
+  // network-dependent case: accept 201 (extracted) or a clean failure â€” but never a crash
   assert.ok([201, 422].includes(r.status));
   if (r.status === 422) {
     const body = await r.json();

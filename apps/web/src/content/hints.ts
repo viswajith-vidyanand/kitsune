@@ -1,7 +1,7 @@
-import type { SettingHint } from "@learnsmith/core";
+import type { SettingHint } from "@kitsune/core";
 
 /**
- * §18 hover-hints: owner-authored copy. Static on purpose — the model isn't
+ * Â§18 hover-hints: owner-authored copy. Static on purpose â€” the model isn't
  * configured yet at setup time, so no hint may depend on generation.
  */
 export const HINTS: SettingHint[] = [
@@ -10,7 +10,7 @@ export const HINTS: SettingHint[] = [
     label: "Context length",
     hint: {
       what: "How much text the model sees at once",
-      why: "Bigger reads whole chapters — costs generation speed",
+      why: "Bigger reads whole chapters â€” costs generation speed",
       teacher:
         "Crank this up and I'll hold a whole module in my head. Fair warning: I get a bit slower for it."
     }
@@ -32,7 +32,7 @@ export const HINTS: SettingHint[] = [
       what: "Transcribes your videos and YouTube links",
       why: "Needed for video lessons and audio sources",
       teacher:
-        "This is how I hear your videos. The bigger the model, the better my ears — the slower my typing."
+        "This is how I hear your videos. The bigger the model, the better my ears â€” the slower my typing."
     }
   }
 ];

@@ -1,9 +1,9 @@
 /**
- * Engine configuration — env-driven, localhost-only (D13) + provider registry (D22).
+ * Engine configuration â€” env-driven, localhost-only (D13) + provider registry (D22).
  *
  * providers.json (in the app data dir) lets the user add ANY OpenAI-compatible
- * provider — local (llama.cpp, Ollama, LM Studio) or cloud (OpenAI, DeepSeek,
- * NVIDIA NIM, GLM…) — with their own key. Keys live in that file, which is
+ * provider â€” local (llama.cpp, Ollama, LM Studio) or cloud (OpenAI, DeepSeek,
+ * NVIDIA NIM, GLMâ€¦) â€” with their own key. Keys live in that file, which is
  * gitignored and never leaves the machine; the API never returns them.
  */
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -28,7 +28,7 @@ export interface EngineConfig {
   /** llama-server OpenAI-compatible base, e.g. http://127.0.0.1:8080/v1 */
   modelBaseUrl: string;
   modelName: string;
-  /** Context length the server was started with (decisions §3': pinned -c 16384). */
+  /** Context length the server was started with (decisions Â§3': pinned -c 16384). */
   contextLen: number;
   requestTimeoutMs: number;
   /** Optional bearer key (cloud providers); local servers need none. */
@@ -48,7 +48,7 @@ export function loadConfig(env = process.env): EngineConfig {
   };
 }
 
-const REGISTRY_PATH = path.join(APP_DIR, ".learnsmith", "providers.json");
+const REGISTRY_PATH = path.join(APP_DIR, ".kitsune", "providers.json");
 
 const DEFAULT_REGISTRY: ProviderRegistry = {
   providers: [
@@ -79,7 +79,7 @@ export async function loadProviders(): Promise<ProviderRegistry> {
   }
 }
 
-/** Registry view for the API: ids, names, models, slots — never apiKey. */
+/** Registry view for the API: ids, names, models, slots â€” never apiKey. */
 export function publicRegistry(reg: ProviderRegistry) {
   return {
     providers: reg.providers.map((p) => ({ id: p.id, name: p.name, baseUrl: p.baseUrl, hasKey: Boolean(p.apiKey), models: p.models })),

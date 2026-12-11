@@ -1,7 +1,7 @@
 /** Hooks the screens share: teacher events, job polling. */
 import { useEffect, useRef, useState } from "react";
 import { engine, teacherEvents } from "./api/engine";
-import type { JobSnapshot, TeacherEvent } from "@learnsmith/core";
+import type { JobSnapshot, TeacherEvent } from "@kitsune/core";
 
 /** Subscribe to the teacher event stream; returns the latest event. */
 export function useTeacherEvents(): TeacherEvent | null {

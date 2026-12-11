@@ -1,10 +1,10 @@
 /**
- * Engine storage — Step 3, engine half.
+ * Engine storage â€” Step 3, engine half.
  *
  * The engine (Node sidecar) and the Rust core share ONE SQLite file
  * (WAL mode, busy_timeout). Migrations are single-sourced from
  * `apps/desktop/src-tauri/migrations/001_init.sql` and applied idempotently by
- * whichever process starts first (CREATE … IF NOT EXISTS + a migrations row),
+ * whichever process starts first (CREATE â€¦ IF NOT EXISTS + a migrations row),
  * so the two runtimes can never drift apart.
  */
 import Database from "better-sqlite3";
@@ -17,7 +17,7 @@ const MIGRATIONS_DIR = path.resolve(
   "../../desktop/src-tauri/migrations"
 );
 
-/** Ordered migration files — forward-only, single-sourced with the Rust core. */
+/** Ordered migration files â€” forward-only, single-sourced with the Rust core. */
 export const MIGRATIONS: { version: number; file: string }[] = [
   { version: 1, file: "001_init.sql" },
   { version: 2, file: "002_documents_text.sql" }
@@ -50,7 +50,7 @@ export interface EngineStorage {
 export function defaultDbPath(): string {
   if (process.env.LEARNSMITH_DB) return process.env.LEARNSMITH_DB;
   const appData = process.env.APPDATA ?? process.env.HOME ?? ".";
-  return path.join(appData, "dev.learnsmith.app", "learnsmith.sqlite");
+  return path.join(appData, "dev.kitsune.app", "kitsune.sqlite");
 }
 
 export function openDb(dbPath = defaultDbPath()): EngineStorage {

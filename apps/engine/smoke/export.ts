@@ -15,8 +15,8 @@ if (!les) {
 const full = s.lessons.get(les.id) as never;
 const md = lessonToMarkdown(full as Parameters<typeof lessonToMarkdown>[0]);
 const html = lessonToHtml(full as Parameters<typeof lessonToHtml>[0]);
-const mdPath = path.join(tmpdir(), "learnsmith-export.md");
-const htmlPath = path.join(tmpdir(), "learnsmith-export.html");
+const mdPath = path.join(tmpdir(), "kitsune-export.md");
+const htmlPath = path.join(tmpdir(), "kitsune-export.html");
 await writeFile(mdPath, md, "utf8");
 await writeFile(htmlPath, html, "utf8");
 console.log(`[smoke] md: ${mdPath} (${md.length} chars)`);

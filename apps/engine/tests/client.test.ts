@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Step 2 unit tests â€” node:test, fake transport (no model server needed).
  * Covers: request shape, retry-on-malformed (repair + one corrective retry),
  * give-up after attempts, abort propagation, AICallFn delegation.

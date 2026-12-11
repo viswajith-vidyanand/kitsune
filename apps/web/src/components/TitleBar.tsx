@@ -1,4 +1,4 @@
-﻿export function TitleBar({ status }: { status: string }) {
+export function TitleBar({ status }: { status: string }) {
   return (
     <div
       className="titlebar flex items-center justify-between px-3"
@@ -15,7 +15,7 @@
             display: "inline-block"
           }}
         />
-        <span className="text-[12px] font-semibold tracking-wide">LearnSmith</span>
+        <span className="text-[12px] font-semibold tracking-wide">Kitsune</span>
       </div>
       <span className="chip gauge">{status}</span>
       <div className="flex items-center gap-2" style={{ width: 120, justifyContent: "flex-end" }}>

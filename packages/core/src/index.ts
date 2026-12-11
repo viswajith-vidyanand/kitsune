@@ -1,8 +1,8 @@
 /**
- * @learnsmith/core — boundary-safe shared types.
+ * @kitsune/core â€” boundary-safe shared types.
  *
  * RULES (blueprint "Import Boundary Rule"): this package must NOT re-export
- * @openmaic/generation or any DB code — the web app imports from here and the
+ * @openmaic/generation or any DB code â€” the web app imports from here and the
  * generation barrel is node:fs-backed (webview-unsafe). Engine lives in apps/engine.
  */
 
@@ -65,7 +65,7 @@ export interface JobSnapshot {
   done: boolean;
 }
 
-/** §18 hover-hint: every setting carries a teacher line. */
+/** Â§18 hover-hint: every setting carries a teacher line. */
 export interface SettingHint {
   id: string;
   label: string;

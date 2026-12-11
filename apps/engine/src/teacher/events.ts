@@ -1,11 +1,11 @@
 /**
- * Teacher event stream (ui-spec §13, BUILD.md §3/§4).
+ * Teacher event stream (ui-spec Â§13, BUILD.md Â§3/Â§4).
  *
  * The engine emits normalized behavior intents; the UI's TeacherSprite consumes
- * them and renders personality. Transport is GET /api/teacher/events (SSE) —
+ * them and renders personality. Transport is GET /api/teacher/events (SSE) â€”
  * Step 8 wires it to your component; the emitter is deliberately transport-free.
  */
-import type { TeacherEvent } from "@learnsmith/core";
+import type { TeacherEvent } from "@kitsune/core";
 
 export class TeacherEventBus {
   private listeners = new Set<(e: TeacherEvent) => void>();

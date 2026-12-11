@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * LearnSmith Step 1 — toolchain bring-up (fetcher).
+ * Kitsune Step 1 â€” toolchain bring-up (fetcher).
  *
- * Downloads every external tool LearnSmith shells out to, into
+ * Downloads every external tool Kitsune shells out to, into
  * apps/desktop/binaries/ (gitignored). Idempotent: re-running skips completed
  * downloads. Nothing runs at install time; you run this script yourself.
  *
@@ -10,10 +10,10 @@
  *   node scripts/fetch-sidecars.mjs --list            # show tools + sizes
  *   node scripts/fetch-sidecars.mjs --tool llama-cpp   # one tool
  *   node scripts/fetch-sidecars.mjs --tool yt-dlp,ffmpeg
- *   node scripts/fetch-sidecars.mjs --all              # everything (≈5.5 GB)
+ *   node scripts/fetch-sidecars.mjs --all              # everything (â‰ˆ5.5 GB)
  *   node scripts/fetch-sidecars.mjs --all --dry-run
  *
- * Pins live in TOOLS below. If a download breaks upstream, bump the pin here —
+ * Pins live in TOOLS below. If a download breaks upstream, bump the pin here â€”
  * the README documents which version is known-good on this machine.
  */
 import { createWriteStream } from "node:fs";
@@ -32,7 +32,7 @@ const GB = 1024 ** 3;
 
 const TOOLS = {
   "llama-cpp": {
-    desc: "llama.cpp llama-server — nightly CUDA 12.4 build (+ its CUDA-DLL archive)",
+    desc: "llama.cpp llama-server â€” nightly CUDA 12.4 build (+ its CUDA-DLL archive)",
     size: 0.73 * GB,
     async run() {
       // Stable tags ship no binaries; CUDA builds live on nightly tags (bXXXXX).
@@ -93,7 +93,7 @@ const TOOLS = {
   },
 
   "yt-dlp": {
-    desc: "yt-dlp (YouTube metadata + audio) — pinned via GitHub latest",
+    desc: "yt-dlp (YouTube metadata + audio) â€” pinned via GitHub latest",
     size: 0.02 * GB,
     async run() {
       const out = path.join(TOOLS_DIR, "yt-dlp.exe");
@@ -103,7 +103,7 @@ const TOOLS = {
   },
 
   ffmpeg: {
-    desc: "ffmpeg — LGPL build (D9: GPL build is NOT shipped)",
+    desc: "ffmpeg â€” LGPL build (D9: GPL build is NOT shipped)",
     size: 0.08 * GB,
     async run() {
       const zip = path.join(TOOLS_DIR, "ffmpeg-lgpl-win64.zip");
@@ -117,7 +117,7 @@ const TOOLS = {
   },
 
   ollama: {
-    desc: "Ollama (embeddings ONLY — chat runs on llama.cpp; research §3')",
+    desc: "Ollama (embeddings ONLY â€” chat runs on llama.cpp; research Â§3')",
     size: 0.0,
     async run() {
       log("Ollama installs via winget:  winget install Ollama.Ollama");
@@ -131,7 +131,7 @@ const TOOLS = {
   },
 
   kev: {
-    desc: "Kev-0.8B (calibrated quiz grading + routing) — uv venv, NOT pip (name collision)",
+    desc: "Kev-0.8B (calibrated quiz grading + routing) â€” uv venv, NOT pip (name collision)",
     size: 1.6 * GB,
     async run() {
       const dir = path.join(TOOLS_DIR, "kev");
@@ -145,7 +145,7 @@ const TOOLS = {
   },
 
   scrapling: {
-    desc: "Scrapling (tier-2 web fetch) — project venv at tools/venv",
+    desc: "Scrapling (tier-2 web fetch) â€” project venv at tools/venv",
     size: 0.6 * GB,
     async run() {
       run("py", ["-3.12", "-m", "venv", path.join(TOOLS_DIR, "venv")], { silent: false });
@@ -158,7 +158,7 @@ const TOOLS = {
   },
 
   "chat-model": {
-    desc: "qwen3:8b Q4_K_M GGUF (the chat model llama-server serves) — official Qwen quant",
+    desc: "qwen3:8b Q4_K_M GGUF (the chat model llama-server serves) â€” official Qwen quant",
     size: 5.03 * GB,
     async run() {
       await download(
@@ -175,17 +175,17 @@ const TOOLS = {
     async run() {
       try {
         const r = await getJson("https://api.github.com/repos/exo-explore/exo");
-        log(`exo exists: ${r.full_name} ${r.stargazers_count}★ ${r.license?.spdx_id ?? "no license"} pushed ${r.pushed_at}`);
-        log("Cluster mode remains OPTIONAL — zero Windows nodes reported upstream.");
+        log(`exo exists: ${r.full_name} ${r.stargazers_count}â˜… ${r.license?.spdx_id ?? "no license"} pushed ${r.pushed_at}`);
+        log("Cluster mode remains OPTIONAL â€” zero Windows nodes reported upstream.");
       } catch {
-        log("exo API check failed — cluster mode stays OFF; llama.cpp --rpc (custom build) is the fallback.");
+        log("exo API check failed â€” cluster mode stays OFF; llama.cpp --rpc (custom build) is the fallback.");
       }
     },
     verify() { return false; } // sync false: re-check every run by design
   }
 };
 
-// ─── helpers ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function has(relPaths) {
   return relPaths.some((p) => existsSync(path.join(BIN, p)));
@@ -198,18 +198,18 @@ function run(cmd, args, opts = {}) {
   execFileSync(cmd, args, { stdio: opts.silent === false ? "inherit" : "pipe", cwd: opts.cwd ?? ROOT });
 }
 async function getJson(url) {
-  const res = await fetch(url, { headers: { "user-agent": "learnsmith-fetch-sidecars" } });
-  if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+  const res = await fetch(url, { headers: { "user-agent": "kitsune-fetch-sidecars" } });
+  if (!res.ok) throw new Error(`${url} â†’ HTTP ${res.status}`);
   return res.json();
 }
 async function download(url, dest) {
   await mkdir(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.part`;
-  const res = await fetch(url, { redirect: "follow", headers: { "user-agent": "learnsmith-fetch-sidecars" } });
-  if (!res.ok) throw new Error(`download ${url} → HTTP ${res.status}`);
+  const res = await fetch(url, { redirect: "follow", headers: { "user-agent": "kitsune-fetch-sidecars" } });
+  if (!res.ok) throw new Error(`download ${url} â†’ HTTP ${res.status}`);
   await pipeline(res.body, createWriteStream(tmp));
   await rename(tmp, dest);
-  log(`✓ ${path.relative(BIN, dest)} (${mb((await stat(dest)).size)})`);
+  log(`âœ“ ${path.relative(BIN, dest)} (${mb((await stat(dest)).size)})`);
 }
 async function unzip(zip, dest) {
   const ps = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${zip}','${dest}')`;
@@ -231,10 +231,10 @@ async function unzip(zip, dest) {
     }
   }
   await rm(tmp, { recursive: true, force: true });
-  log(`✓ unzipped ${path.basename(zip)} (merged)`);
+  log(`âœ“ unzipped ${path.basename(zip)} (merged)`);
 }
 
-// ─── main ───────────────────────────────────────────────────────────────────
+// â”€â”€â”€ main â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const args = process.argv.slice(2);
 const list = args.includes("--list");
@@ -244,9 +244,9 @@ const toolArg = args.find((a) => a.startsWith("--tool")) && args[args.indexOf("-
 const tools = all ? Object.keys(TOOLS) : (toolArg ?? "").split(",").filter(Boolean);
 
 if (list || tools.length === 0) {
-  console.log("\nLearnSmith sidecar bring-up — tools:\n");
+  console.log("\nKitsune sidecar bring-up â€” tools:\n");
   for (const [id, t] of Object.entries(TOOLS)) {
-    const done = t.verify?.() ? " ✓ installed" : "";
+    const done = t.verify?.() ? " âœ“ installed" : "";
     console.log(`  ${id.padEnd(16)} ${(t.size ? `${(t.size / GB).toFixed(2)} GB` : "manual").padEnd(10)} ${t.desc}${done}`);
   }
   console.log("\nusage: node scripts/fetch-sidecars.mjs --tool llama-cpp,whisper\n");
@@ -257,17 +257,17 @@ let failures = 0;
 for (const id of tools) {
   const tool = TOOLS[id];
   if (!tool) { console.error(`unknown tool: ${id}`); failures++; continue; }
-  if (tool.verify?.()) { console.log(`\n[${id}] already installed — skipping`); continue; }
+  if (tool.verify?.()) { console.log(`\n[${id}] already installed â€” skipping`); continue; }
   console.log(`\n[${id}] ${tool.desc}`);
   if (dry) { console.log(`  (dry-run) would download ~${(tool.size / GB).toFixed(2)} GB`); continue; }
   try {
     await mkdir(TOOLS_DIR, { recursive: true });
     await tool.run();
     const ok = tool.verify?.();
-    if (ok === true) log("  ✓ verified");
-    else log("  ⚠ ran, but not self-verifiable here — verify per setup-tools.md §5");
+    if (ok === true) log("  âœ“ verified");
+    else log("  âš  ran, but not self-verifiable here â€” verify per setup-tools.md Â§5");
   } catch (err) {
-    console.error(`  ✗ ${id}: ${err.message}`);
+    console.error(`  âœ— ${id}: ${err.message}`);
     failures++;
   }
 }

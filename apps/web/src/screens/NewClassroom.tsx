@@ -1,9 +1,9 @@
-/** NewClassroom — ported from the owner's new_classroom mockup (max-w-5xl,
+/** NewClassroom â€” ported from the owner's new_classroom mockup (max-w-5xl,
  *  fox w-28, source tabs, requirement card) with live upload/ingest + plan. */
 import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
-import type { DocumentRecord } from "@learnsmith/core";
+import type { DocumentRecord } from "@kitsune/core";
 import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 const TABS = [
@@ -41,7 +41,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
   };
 
   const plan = async () => {
-    setBusy("The teacher is planning…");
+    setBusy("The teacher is planningâ€¦");
     setError(null);
     try {
       onPlanned(await engine.plan(requirement.trim(), docs.map((d) => d.id)));
@@ -58,7 +58,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
         <div>
           <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">New classroom</h1>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {teacher?.text ?? "Give me the material — or just the topic. I'll take it from there."}
+            {teacher?.text ?? "Give me the material â€” or just the topic. I'll take it from there."}
           </p>
         </div>
       </div>
@@ -96,7 +96,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
             </span>
             <span className="font-headline text-title-lg">Drop files here, or click to choose</span>
             <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {formats.data?.map((f) => `${f.label} (${f.extensions.join(" ")})`).join(" · ")}
+              {formats.data?.map((f) => `${f.label} (${f.extensions.join(" ")})`).join(" Â· ")}
             </span>
           </label>
         )}
@@ -124,7 +124,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
           >
             <input
               name="url"
-              placeholder="https://youtube.com/watch?v=… or any article URL"
+              placeholder="https://youtube.com/watch?v=â€¦ or any article URL"
               className="flex-1 rounded p-gutter-sm"
               style={{ background: "var(--color-light-surface-container)", border: "none", color: "inherit" }}
             />
@@ -136,7 +136,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
 
         {tab === "topic" && (
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            No materials — I'll teach from my own knowledge. Web research lands soon.
+            No materials â€” I'll teach from my own knowledge. Web research lands soon.
           </p>
         )}
       </section>
@@ -149,11 +149,11 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
               <span className="font-label text-label-lg">{d.originalName}</span>
               <div className="flex gap-gutter-sm">
                 <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {d.pages ?? "?"} pages · {d.textChars ?? 0} chars
+                  {d.pages ?? "?"} pages Â· {d.textChars ?? 0} chars
                 </span>
                 {d.needsOcr && (
                   <span className="font-mono text-mono-sm" style={{ color: "var(--color-honey)" }}>
-                    scanned — needs OCR
+                    scanned â€” needs OCR
                   </span>
                 )}
                 {d.error && (
@@ -201,7 +201,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
           <span className="font-label text-label-lg">{busy ?? "Start Class"}</span>
         </button>
         <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Planning runs on this machine — a few minutes for a full course.
+          Planning runs on this machine â€” a few minutes for a full course.
         </p>
       </section>
     </main>

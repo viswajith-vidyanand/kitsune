@@ -1,9 +1,9 @@
 /**
- * Engine API client — every route the UI needs, typed. In the Tauri app the
- * dev proxy serves /engine → 127.0.0.1:8781; in the browser the same client
- * works against LEARNSMITH_ENGINE_URL directly (BUILD.md §6 dev loop).
+ * Engine API client â€” every route the UI needs, typed. In the Tauri app the
+ * dev proxy serves /engine â†’ 127.0.0.1:8781; in the browser the same client
+ * works against LEARNSMITH_ENGINE_URL directly (BUILD.md Â§6 dev loop).
  */
-import type { JobSnapshot, LessonSummary, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@learnsmith/core";
+import type { JobSnapshot, LessonSummary, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@kitsune/core";
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
@@ -74,7 +74,7 @@ export const engine = {
     )
 };
 
-/** Teacher event stream (SSE) — your TeacherSprite's data source. */
+/** Teacher event stream (SSE) â€” your TeacherSprite's data source. */
 export function teacherEvents(onEvent: (e: TeacherEvent) => void): () => void {
   const es = new EventSource(`${ENGINE_BASE}/api/teacher/events`);
   es.onmessage = (m) => {

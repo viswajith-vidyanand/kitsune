@@ -186,7 +186,7 @@ importers:
 
   apps/engine:
     dependencies:
-      '@learnsmith/core':
+      '@kitsune/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@mozilla/readability':
@@ -226,7 +226,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@learnsmith/core':
+      '@kitsune/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@openmaic/dsl':

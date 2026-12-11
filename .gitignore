@@ -9,10 +9,10 @@ apps/desktop/binaries/
 .DS_Store
 *.log
 icon-src.png
-apps/engine/.learnsmith/
+apps/engine/.kitsune/
 .sprite-tmp/
 dist/
 *.log
 
-apps/.learnsmith/
-**/.learnsmith/
+apps/.kitsune/
+**/.kitsune/
