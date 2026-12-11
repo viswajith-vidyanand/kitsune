@@ -17,6 +17,7 @@ import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
 import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, type PlanContext } from "./routes.plan.js";
+import { retrieveBm25, chunkText, type Chunk, type TutorAnswer, type Citation } from "./routes/tutor.js";
 import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
 import { GenerationRunner } from "./agent/runner.js";
 import { createLogger } from "./log.js";
@@ -122,6 +123,34 @@ export function createEngine(
       const jobMatch = url.pathname.match(/^\/api\/jobs\/([\w-]+)$/);
       if (jobMatch && req.method === "GET") {
         await handleGetJob(res, generateCtx(), jobMatch[1]!);
+        return;
+      }
+      if (url.pathname === "/api/tutor/chat" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as { question: string; documentIds?: string[] };
+        const docs = (storage.documents.list() as { id: string; originalName: string; needsOcr: number; error: string | null }[]).filter((d) => !d.error);
+        const chunks: Chunk[] = [];
+        for (const d of docs) {
+          const row = storage.documents.get(d.id) as { text?: string } | undefined;
+          if (!row?.text) continue;
+          for (const c of chunkText(row.text, { documentId: d.id })) {
+            chunks.push({ ...c, id: `${d.id}-c${c.seq}` });
+          }
+        }
+        const hits = retrieveBm25(chunks, body.question ?? "", 4);
+        const citations: Citation[] = hits.map((h) => ({
+          documentId: h.documentId,
+          chunkId: h.id,
+          snippet: h.text.slice(0, 160)
+        }));
+        const answer: TutorAnswer = {
+          answer:
+            hits.length === 0
+              ? "Nothing in your documents covers that — yet. Add material and ask again."
+              : `From your materials: ${hits.map((h) => h.text.split("\n")[0]?.slice(0, 180) ?? "").join(" / ")}`,
+          citations,
+          mode: "bm25"
+        };
+        json(res, 200, { success: true, ...answer });
         return;
       }
       if (url.pathname === "/api/formats") {
