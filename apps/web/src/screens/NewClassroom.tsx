@@ -1,6 +1,6 @@
 /** NewClassroom â€” ported from the owner's new_classroom mockup (max-w-5xl,
  *  fox w-28, source tabs, requirement card) with live upload/ingest + plan. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import type { DocumentRecord } from "@kitsune/core";
@@ -25,7 +25,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
   const teacherState = eventToState(teacher);
 
   const refresh = () => engine.documents().then(setDocs).catch(() => {});
-  useState(() => void refresh());
+  useEffect(() => void refresh(), []);
 
   const upload = async (files: FileList) => {
     for (const f of Array.from(files)) {

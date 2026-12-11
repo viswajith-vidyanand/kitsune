@@ -5,6 +5,7 @@ import type { EngineStorage } from "./storage.js";
 import type { GenerationRunner, GenerateRequest } from "./agent/runner.js";
 import { initModules } from "./agent/queue.js";
 import { readModules } from "./agent/queue.js";
+import { cachedProbe, TOKENS_PER_SCENE } from "./model/probe.js";
 
 function json(res: ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
@@ -63,16 +64,28 @@ export async function handleGetJob(res: ServerResponse, ctx: GenerateContext, jo
   const modules = readModules(job);
   const ready = modules.filter((m) => m.state === "ready").length;
   const scenesTotal = modules.reduce((n, m) => n + m.scenes, 0);
+  const scenesRemaining = modules
+    .filter((m) => m.state !== "ready")
+    .reduce((n, m) => n + m.scenes, 0);
+  // honest ETA: measured tok/s × the app's tokens-per-scene constant — never a promise
+  const probe = await cachedProbe(ctx.cfg);
+  const tokPerSec = probe?.tokPerSec ?? null;
+  const etaSecondsRemaining =
+    tokPerSec && scenesRemaining > 0 ? Math.round((scenesRemaining * TOKENS_PER_SCENE) / tokPerSec) : null;
   json(res, 200, {
     success: true,
     jobId,
     status: job.state === "succeeded" ? "succeeded" : job.state === "failed" ? "failed" : "running",
     step: ready === 0 ? "module:preparing" : ready === modules.length ? "completed" : "generating",
+    message: ready === 0 ? "Building module 1 — class begins shortly" : `${ready}/${modules.length} modules ready`,
+    modules,
     modulesReady: ready,
     modulesTotal: modules.length,
     scenesGenerated: modules.filter((m) => m.state === "ready").reduce((n, m) => n + m.scenes, 0),
     totalScenes: scenesTotal,
-    warning: JSON.parse(job.progress_json || "{}").warning,
+    etaSecondsRemaining,
+    tokPerSec,
+    warning: JSON.parse(job.progress_json || "{}").warning ?? null,
     result: job.result_json ? JSON.parse(job.result_json) : undefined,
     error: job.error,
     done: job.state === "succeeded" || job.state === "failed",

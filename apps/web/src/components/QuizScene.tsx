@@ -98,7 +98,7 @@ export function QuizScene({
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-gutter-lg items-start">
         <section aria-label="Quiz question" className="rounded-xl bg-light-surface container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
           <div>
-            <span className="font-label text-label-sm text-light-primary dark:text-primary">{eyebrow ?? "Check for understanding"}</span>
+            <span className="font-label text-label-sm text-light-primary dark:text-primary">{eyebrow ?? title ?? "Check for understanding"}</span>
             <h1 className="font-headline text-headline-md mt-gutter-xs">{question.question}</h1>
           </div>
 

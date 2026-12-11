@@ -115,23 +115,20 @@ export function TeacherSprite({
       acc += t - last;
       last = t;
       const step = 1000 / FPS;
+      const anim = ANIMATIONS.find((a) => a.id === current) ?? ANIMATIONS[0]!;
       if (acc >= step) {
         acc -= step;
         frameRef.current += 1;
-        const anim = ANIMATIONS.find((a) => a.id === current)!;
         // auto-return to the idle hub after a non-hub animation finishes (their behavior)
-        if (!anim.isHub && frameRef.current >= GRID4X2.length) {
-          setCurrent("idle");
-          frameRef.current = 0;
-        } else if (anim.isHub && frameRef.current >= GRID4X2.length) {
+        if (frameRef.current >= GRID4X2.length) {
+          if (!anim.isHub) setCurrent("idle");
           frameRef.current = 0;
         }
       }
-      const anim = ANIMATIONS.find((a) => a.id === current)!;
       const img = imagesRef.current.get(current);
       const rect = GRID4X2[frameRef.current % GRID4X2.length];
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (img?.complete && img.naturalWidth > 0) {
+      if (img?.complete && img.naturalWidth > 0 && rect) {
         const [rx, ry, rw, rh] = rect;
         ctx.drawImage(
           img,

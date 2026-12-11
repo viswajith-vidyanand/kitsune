@@ -142,11 +142,23 @@ export function createEngine(
           chunkId: h.id,
           snippet: h.text.slice(0, 160)
         }));
+        // the answer is the best-matching passage, verbatim from the owner's material.
+        // PDF text layers interleave figure labels and math fragments with the
+        // prose, so keep only well-formed lines (long, multi-word) — that drops
+        // the "vf =β / Feedbac / amplif" debris and keeps the real sentences.
+        const cleanLines = (text: string) =>
+          text
+            .split("\n")
+            .map((l) => l.replace(/\s+/g, " ").trim())
+            .filter((l) => l.length > 0 && !/^page \d+/i.test(l));
+        const wellFormed = (l: string) => l.length >= 25 && l.split(" ").length >= 4;
+        const prose = cleanLines(hits[0]?.text ?? "").filter(wellFormed).slice(0, 8).join(" ");
+        const best = prose.slice(0, 600);
         const answer: TutorAnswer = {
           answer:
             hits.length === 0
               ? "Nothing in your documents covers that — yet. Add material and ask again."
-              : `From your materials: ${hits.map((h) => h.text.split("\n")[0]?.slice(0, 180) ?? "").join(" / ")}`,
+              : best?.slice(0, 600) || "Your materials touch on this, but the closest passage was too thin to quote — try asking with different words.",
           citations,
           mode: "bm25"
         };

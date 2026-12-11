@@ -3,7 +3,7 @@
  * dev proxy serves /engine â†’ 127.0.0.1:8781; in the browser the same client
  * works against LEARNSMITH_ENGINE_URL directly (BUILD.md Â§6 dev loop).
  */
-import type { JobSnapshot, LessonSummary, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@kitsune/core";
+import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@kitsune/core";
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
@@ -65,12 +65,16 @@ export const engine = {
       "/api/generate",
       { method: "POST", body: JSON.stringify(plan), signal: AbortSignal.timeout(60_000) }
     ),
-  job: (jobId: string) => req<JobSnapshot & { pollUrl: string }>(`/api/jobs/${jobId}`),
+  job: (jobId: string) => req<JobSnapshot>(`/api/jobs/${jobId}`),
 
   lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
-  lesson: (lessonId: string) =>
-    req<{ lesson: { id: string; title: string; description: string; dsl: Record<string, unknown>; createdAt: string; progress: { sceneId: string; completed: boolean; quizScore: number | null }[] } }>(
-      `/api/lessons/${lessonId}`
+  lesson: (lessonId: string) => req<{ lesson: LessonDetail }>(`/api/lessons/${lessonId}`).then((r) => r.lesson),
+
+  /** Grounded tutor answer — BM25 retrieval over the ingested documents with citations. */
+  tutorChat: (question: string, documentIds?: string[]) =>
+    req<{ answer: string; citations: { documentId: string; chunkId: string; snippet: string }[]; mode: string }>(
+      "/api/tutor/chat",
+      { method: "POST", body: JSON.stringify({ question, documentIds }), signal: AbortSignal.timeout(60_000) }
     )
 };
 

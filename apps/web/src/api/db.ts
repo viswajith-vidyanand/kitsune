@@ -6,8 +6,6 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 
-type Fn<T> = (args?: Record<string, unknown>) => Promise<T>;
-
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const call = <T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> => {

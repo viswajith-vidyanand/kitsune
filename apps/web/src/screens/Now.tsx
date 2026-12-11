@@ -8,8 +8,6 @@ import { useAsync, useJob, useTeacherEvents } from "../hooks";
 import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 import { formatEtaShort } from "../lib/format";
 
-interface ModuleRow { index: number; id: string; title: string; scenes: number; state: string }
-
 export function Now({
   jobId,
   onPlay,
@@ -23,7 +21,7 @@ export function Now({
   const teacher = useTeacherEvents();
   const teacherState = eventToState(teacher);
   const lessons = useAsync(() => engine.lessons(), [job?.done]);
-  const modules = (job as unknown as { modules?: ModuleRow[] } | null)?.modules ?? [];
+  const modules = job?.modules ?? [];
   const ready = modules.filter((m) => m.state === "ready").length;
   const pct = modules.length ? Math.round((ready / modules.length) * 100) : 0;
   const done = (lessons.data ?? []).filter((l) => l.sceneCount > 0 && l.completedScenes >= l.sceneCount);
@@ -81,7 +79,7 @@ export function Now({
                 </button>
               )}
               {job?.done && job.result && (
-                <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={() => onPlay(job.result!.classroomId ?? job.result!.lessonId)}>
+                <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={() => onPlay(job.result!.lessonId)}>
                   Open
                 </button>
               )}

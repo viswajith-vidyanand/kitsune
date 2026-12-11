@@ -10,6 +10,7 @@ import { engine } from "../api/engine";
 import { useTeacherEvents } from "../hooks";
 import { formatEtaShort } from "../lib/format";
 import { TeacherSprite, eventToState } from "../components/TeacherSprite";
+import type { ModelProbe } from "@kitsune/core";
 
 const BEATS = [
   { title: "1. Drop a PDF, lecture, or topic", line: "PDFs, slides, YouTube links — I read them all, right here on your machine." },
@@ -45,7 +46,10 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow: string; title: string; s
 function ColdOpen({ onNext }: { onNext: () => void }) {
   const [beat, setBeat] = useState(0);
   const [typed, setTyped] = useState("");
-  const line = BEATS[beat].line;
+  const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
+  const beat0 = BEATS[beat] ?? BEATS[0]!;
+  const line = beat0.line;
 
   useEffect(() => {
     setTyped("");
@@ -85,14 +89,14 @@ function ColdOpen({ onNext }: { onNext: () => void }) {
 
         <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
           <div className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
-            <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">Beat {beat + 1} of 4 — {BEATS[beat].title.replace(/^\d+\.\s*/, "")}</span>
+            <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">Beat {beat + 1} of 4 — {beat0.title.replace(/^\d+\.\s*/, "")}</span>
             <div className="flex items-center gap-gutter-xs">
               {BEATS.map((_, i) => (
                 <button key={i} onClick={() => setBeat(i)} aria-label={`Beat ${i + 1}`} className="beat-dot w-2.5 h-2.5 rounded-full" style={{ background: i === beat ? "var(--color-fox)" : "var(--color-light-outline-variant)", border: "none", cursor: "pointer" }} />
               ))}
             </div>
           </div>
-          <h2 className="font-headline text-headline-md">{BEATS[beat].title}</h2>
+          <h2 className="font-headline text-headline-md">{beat0.title}</h2>
           <div className="p-gutter-lg rounded-md border border-dashed flex items-center justify-between gap-gutter-md" style={{ borderColor: "var(--color-fox)", background: "var(--color-light-surface-container)" }}>
             <span className="font-body text-body-md">Your notes become lessons — everything stays on this machine.</span>
             <span className="material-symbols-outlined text-headline-lg" style={{ color: "var(--color-fox)" }} aria-hidden="true">
@@ -111,6 +115,8 @@ function ColdOpen({ onNext }: { onNext: () => void }) {
 /* 2 — Pick Your Room (their mockup: two room cards with fox previews) */
 function PickRoom({ onNext }: { onNext: () => void }) {
   const [room, setRoom] = useState<"light" | "dark">("dark");
+  const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   const apply = (r: "light" | "dark") => {
     setRoom(r);
     document.documentElement.classList.toggle("dark", r === "dark");
@@ -200,7 +206,7 @@ function HardwareModel({ onNext }: { onNext: () => void }) {
 /* 4 — Calibration (their mockup: the engine test that shows real tok/s) */
 function Calibration({ onNext }: { onNext: () => void }) {
   const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
-  const [result, setResult] = useState<{ tokPerSec: number; eta8b16k?: string } | null>(null);
+  const [result, setResult] = useState<ModelProbe & { eta8b16k?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const run = () => {
@@ -225,7 +231,7 @@ function Calibration({ onNext }: { onNext: () => void }) {
         {state === "running" && <p className="font-mono text-mono-sm">measuring…</p>}
         {state === "done" && result && (
           <div className="flex flex-wrap gap-gutter-sm">
-            <span className="chip gauge">{result.tokPerSec.toFixed(1)} tok/s</span>
+            <span className="chip gauge">{result.tokPerSec != null ? `${result.tokPerSec.toFixed(1)} tok/s` : "measured"}</span>
             {result.eta8b16k && <span className="chip gauge">15-scene lesson ≈ {result.eta8b16k}</span>}
           </div>
         )}
@@ -245,7 +251,6 @@ function Calibration({ onNext }: { onNext: () => void }) {
 /* 5 — What's Possible (their mockup: the micro-demo gallery) */
 function WhatsPossible({ onDone }: { onDone: () => void }) {
   const teacher = useTeacherEvents();
-  const teacherState = eventToState(teacher);
   return (
     <main className="p-gutter-xl max-w-5xl mx-auto w-full flex flex-col justify-center gap-gutter-xl min-h-full">
       <StepHeader eyebrow="You're all set" title="What your teacher can do" sub="Each of these is a real classroom scene — not a demo." />

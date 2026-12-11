@@ -14,8 +14,8 @@ export function SessionRecap({ lessonId, onContinue }: { lessonId: string; onCon
   const { data } = useAsync(() => engine.lesson(lessonId), [lessonId]);
   const [exitAnswers, setExitAnswers] = useState<Record<number, boolean>>({});
 
-  const scenes = (data?.lesson.dsl?.modules ?? []).flatMap((m: { scenes: { id: string; title: string }[] }) => m.scenes ?? []) as { id: string; title: string }[];
-  const completed = data?.lesson.progress.filter((p) => p.completed) ?? [];
+  const scenes = (data?.dsl?.modules ?? []).flatMap((m) => m.scenes ?? []);
+  const completed = data?.progress.filter((p) => p.completed) ?? [];
   const exitTotal = 2;
   const exitDone = Object.keys(exitAnswers).length;
 
@@ -39,7 +39,7 @@ export function SessionRecap({ lessonId, onContinue }: { lessonId: string; onCon
             <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container self-start">
               Session Recap
             </span>
-            <h1 className="font-headline text-headline-lg">{data?.lesson.title ?? "Classroom"}</h1>
+            <h1 className="font-headline text-headline-lg">{data?.title ?? "Classroom"}</h1>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {completed.length}/{scenes.length || 1} scenes cleared
             </p>

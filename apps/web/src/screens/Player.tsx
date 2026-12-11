@@ -10,19 +10,16 @@ import type { Slide } from "@openmaic/dsl";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { gradeQuestion } from "../lib/format";
+import type { QuizQuestion } from "../components/QuizScene";
 import { QuizScene } from "../components/QuizScene";
 import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 import { db } from "../api/db";
-
-interface SceneShape {
-  id: string;
-  type: string;
-  title: string;
-  content?: { canvas?: Slide; questions?: unknown[] };
-  actions?: unknown[];
-}
+import type { LessonScene } from "@kitsune/core";
 
 const ICON: Record<string, string> = { slide: "article", quiz: "quiz", video: "smart_display", interactive: "science", whiteboard: "edit" };
+
+const sceneQuestions = (scene: LessonScene): QuizQuestion[] =>
+  ((scene.content as { questions?: QuizQuestion[] } | undefined)?.questions ?? []) as QuizQuestion[];
 
 export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => void }) {
   const { data, loading, error } = useAsync(() => engine.lesson(lessonId), [lessonId]);
@@ -30,6 +27,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
   const teacherState = eventToState(teacher);
   const [index, setIndex] = useState(0);
   const [unlocked, setUnlocked] = useState(0); // sequential gate: scenes complete in order
+  const [qIndex, setQIndex] = useState(0); // current question inside a quiz scene
   const [answer, setAnswer] = useState("");
   const [verdict, setVerdict] = useState<{ correct: boolean; review: boolean; explanation: string } | null>(null);
 
@@ -48,15 +46,37 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
     );
   }
 
-  const scenes = (data.lesson.dsl?.modules ?? []).flatMap((m: { scenes: SceneShape[] }) => m.scenes ?? []) as SceneShape[];
+  const scenes: LessonScene[] = (data.dsl?.modules ?? []).flatMap((m) => m.scenes ?? []);
   const safeIdx = Math.min(index, Math.max(scenes.length - 1, 0));
   const scene = scenes[safeIdx];
-  const slide = (scene?.content as { canvas?: Slide } | undefined)?.canvas;
-  const moduleDone = data.lesson.progress.filter((p) => p.completed).length;
+  const moduleDone = data.progress.filter((p) => p.completed).length;
+
+  if (!scene) {
+    return (
+      <main className="flex-1 p-gutter-lg flex flex-col items-center justify-center gap-gutter-md text-center">
+        <TeacherSprite state={teacherState} size={128} className="w-32 h-32" />
+        <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          This classroom has no built scenes yet — check Now, the teacher is still sketching.
+        </p>
+        <button className="chip" onClick={onExit}>← Back to the library</button>
+      </main>
+    );
+  }
+
+  const questions = scene.type === "quiz" ? sceneQuestions(scene) : [];
+  const question = questions[qIndex] ?? { type: "text", question: "(question missing)", answer: "", options: [] };
+  const slide = (scene.content as { canvas?: Slide } | undefined)?.canvas;
 
   const advance = () => {
     db.setProgress(lessonId, scene.id, true).catch(() => {});
+    if (scene.type === "quiz" && qIndex < questions.length - 1) {
+      setQIndex((q) => q + 1); // next question inside this quiz
+      setAnswer("");
+      setVerdict(null);
+      return;
+    }
     setUnlocked((u) => Math.max(u, safeIdx + 1));
+    setQIndex(0);
     setAnswer("");
     setVerdict(null);
     setIndex((i) => Math.min(i + 1, Math.max(scenes.length - 1, 0)));
@@ -102,7 +122,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
                     {i > unlocked ? "lock" : ICON[s.type] ?? "article"}
                   </span>
                   <span>
-                    {i + 1}. {s.type === "quiz" ? "Quiz" : s.type === "video" ? "Video" : s.type === "slide" ? "Slide" : (s.type ?? "Scene").replace(/^\w/, (c) => c.toUpperCase())}
+                    {i + 1}. {s.type === "quiz" ? "Quiz" : s.type === "video" ? "Video" : s.type === "slide" ? "Slide" : s.type.replace(/^\w/, (c) => c.toUpperCase())}
                   </span>
                 </button>
               </div>
@@ -132,7 +152,9 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
           <QuizScene
             sceneId={scene.id}
             title={scene.title}
-            question={(((scene.content as { questions?: never[] })?.questions ?? [])[0] as never) ?? { type: "text", question: "(question missing)", answer: "", options: [] }}
+            question={question}
+            questionIndex={qIndex}
+            questionTotal={Math.max(questions.length, 1)}
             path={scenes.map((s, i) => ({
               label: `${i + 1}. ${s.title.slice(0, 18)}`,
               state: i <= unlocked ? (i === safeIdx ? "active" : "done") : ("locked" as const)
@@ -140,10 +162,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
             answer={answer}
             setAnswer={setAnswer}
             verdict={verdict}
-            onGrade={() => {
-              const q = ((scene.content as { questions?: never[] })?.questions ?? [])[0] as never;
-              if (q) setVerdict(gradeQuestion(q, answer));
-            }}
+            onGrade={() => setVerdict(gradeQuestion(question, answer))}
             onNext={advance}
           />
         ) : (

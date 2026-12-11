@@ -43,7 +43,7 @@ export function PlanReview({
               {plan.outline.modules.length} modules · {scenesTotal} scenes
             </span>
             <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {probe.data?.cached ? `${probe.data.cached.tokPerSec.toFixed(1)} tok/s on this machine` : "measuring…"}
+              {probe.data?.cached && probe.data.cached.tokPerSec != null ? `${probe.data.cached.tokPerSec.toFixed(1)} tok/s on this machine` : "measuring…"}
             </span>
           </div>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">

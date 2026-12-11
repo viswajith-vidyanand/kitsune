@@ -63,9 +63,10 @@ export function App() {
     return () => clearInterval(t);
   }, []);
 
-  const go = (v: Route) => {
-    location.hash = `#/${v}`;
-    setView(v);
+  const go = (v: string) => {
+    const r = (ROUTES.includes(v as Route) ? v : "library") as Route;
+    location.hash = `#/${r}`;
+    setView(r);
   };
 
   const toggleTheme = () => {
@@ -150,6 +151,7 @@ export function App() {
 
         {view === "preparing" && (
           <ModulePreparing
+            jobId={jobId}
             moduleIndex={0}
             moduleTitle={plan?.outline.modules[1]?.title ?? "Building"}
             onBack={() => go("library")}

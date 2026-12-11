@@ -10,32 +10,43 @@ export type SceneType = "slide" | "quiz" | "interactive" | "video" | "whiteboard
 
 export type ExtractionStatus = "queued" | "extracting" | "ready" | "failed";
 
+/** A document row exactly as the engine returns it (storage.documents.list()). */
 export interface DocumentRecord {
-  materialId: string;
+  id: string;
   originalName: string;
   bytes: number;
   mime: string;
   status: ExtractionStatus;
-  needsOcr: boolean;
-  pages?: number;
-  images?: number;
-  textChars?: number;
-  error?: string;
-  sourceUrl?: string;
-  createdAt: string;
+  needsOcr: number;
+  text?: string | null;
+  pages?: number | null;
+  images?: number | null;
+  textChars?: number | null;
+  error?: string | null;
+  sourceUrl?: string | null;
+  createdAt?: string;
 }
 
+/** A lesson row as GET /api/lessons returns it (routes.plan.ts handleListLessons). */
 export interface LessonSummary {
   id: string;
   title: string;
   description: string;
   sceneCount: number;
-  modulesDone: number;
-  modulesTotal: number;
-  quizBest: number | null;
-  progress: number;
+  completedScenes: number;
+  warnings: number;
   createdAt: string;
-  lastOpenedAt: string | null;
+}
+
+export type ModuleState = "planned" | "preparing" | "ready" | "failed";
+
+/** A queued module in the staggered build manifest (agent/queue.ts ModuleEntry). */
+export interface ModuleEntry {
+  index: number;
+  id: string;
+  title: string;
+  scenes: number;
+  state: ModuleState;
 }
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed";
@@ -48,21 +59,58 @@ export type JobStep =
   | "completed"
   | "failed";
 
+/** GET /api/jobs/:id — the running-job snapshot the Now screen polls. */
 export interface JobSnapshot {
   jobId: string;
   status: JobStatus;
   step: JobStep;
-  message: string;
+  message?: string;
+  modules: ModuleEntry[];
   modulesReady: number;
   modulesTotal: number;
   scenesGenerated: number;
   totalScenes: number;
+  /** ETA for the scenes that are still building — measured from the probe, never guessed. */
   etaSecondsRemaining: number | null;
   tokPerSec: number | null;
+  warning?: string | null;
   result?: { lessonId: string; url: string; warning?: string };
-  error?: string;
-  retryable: boolean;
+  error?: string | null;
   done: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** A lesson as GET /api/lessons/:id returns it (routes.plan.ts handleGetLesson). */
+export interface ProgressRow {
+  sceneId: string;
+  completed: boolean;
+  quizScore: number | null;
+}
+
+export interface LessonScene {
+  id: string;
+  type: string;
+  title: string;
+  content?: Record<string, unknown>;
+  actions?: unknown[];
+  spec?: Record<string, unknown>;
+}
+
+export interface LessonModule {
+  id: string;
+  title: string;
+  summary?: string;
+  scenes?: LessonScene[];
+}
+
+export interface LessonDetail {
+  id: string;
+  title: string;
+  description: string;
+  dsl: { modules?: LessonModule[]; outline?: unknown; failures?: unknown[] };
+  createdAt: string;
+  progress: ProgressRow[];
 }
 
 /** Â§18 hover-hint: every setting carries a teacher line. */
