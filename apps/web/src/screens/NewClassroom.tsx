@@ -13,6 +13,8 @@ const TABS = [
 ] as const;
 
 export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnType<typeof engine.plan>>) => void }) {
+  const [name, setName] = useState("");
+  const [level, setLevel] = useState<"Beginner" | "Intermediate" | "Advanced">("Intermediate");
   const [requirement, setRequirement] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("files");
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
@@ -176,6 +178,22 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
       </section>
 
       <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          <div className="flex flex-col gap-gutter-xs">
+            <label className="font-label text-label-lg" htmlFor="classroomName">Classroom Name</label>
+            <input id="classroomName" className="w-full px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. ECT281 Electronic Circuits" />
+          </div>
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-lg">Target Level</span>
+            <div className="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              {(["Beginner", "Intermediate", "Advanced"] as const).map((l) => (
+                <button key={l} onClick={() => setLevel(l)} className="px-gutter-sm py-gutter-xs rounded font-label text-label-sm transition-all duration-state-change active:scale-95" style={{ background: level === l ? "var(--color-fox)" : "transparent", color: level === l ? "#fff" : "var(--color-light-on-surface-variant)", border: "none", cursor: "pointer" }}>{l}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
         <h2 className="font-title text-title-lg">What should this classroom teach?</h2>
         <textarea
           className="w-full rounded p-gutter-md font-body text-body-md"
