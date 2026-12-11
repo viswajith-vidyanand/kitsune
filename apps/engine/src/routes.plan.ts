@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { EngineConfig } from "./config.js";
 import type { EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
+import { researchTopic } from "./agent/researcher.js";
 import { planOutline, moduleManifest, type Outline } from "./agent/pipeline.js";
 import { cachedProbe } from "./model/probe.js";
 import { initModules } from "./agent/queue.js";
@@ -41,6 +42,18 @@ export async function handlePlan(
   for (const d of docs) {
     const row = ctx.storage.documents.get(d.id) as { text?: string; originalName?: string } | undefined;
     withText.push({ name: d.originalName, text: (row?.text ?? "").slice(0, 6000) });
+  }
+
+  // no materials + topic mode → research the web first (zero-cost, fail-soft)
+  if (withText.length === 0 && body.mode === "planner" && body.requirement) {
+    const instances = (process.env.LEARNSMITH_SEARCH_INSTANCES ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (instances.length > 0) {
+      const brief = await researchTopic(body.requirement, { instances, limit: 2 }).catch(() => null);
+      if (brief && brief.text) withText.push({ name: `Web research: ${brief.query}`, text: brief.text });
+    }
   }
 
   const { skills } = await loadSkills();
