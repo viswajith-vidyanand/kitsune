@@ -1,4 +1,5 @@
 /** Library — ported from the owner's library_home mockup, live data wired. */
+import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { TeacherSprite, eventToState } from "../components/TeacherSprite";
@@ -7,8 +8,13 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
   const { data: lessons, loading, error } = useAsync(() => engine.lessons(), []);
   const teacher = useTeacherEvents();
   const teacherState = eventToState(teacher);
+  const [filter, setFilter] = useState<"all" | "active" | "done">("all");
 
-  const latest = lessons?.[0];
+  const rows = (lessons ?? []).filter((l) =>
+    filter === "all" ? true : filter === "active" ? l.completedScenes < l.sceneCount : l.sceneCount > 0 && l.completedScenes >= l.sceneCount
+  );
+
+  const latest = rows?.[0];
   const latestProgress = latest && latest.sceneCount > 0 ? Math.round((latest.completedScenes / latest.sceneCount) * 100) : 0;
 
   return (
@@ -29,6 +35,26 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
           </span>
           <span className="font-label text-label-lg">New Classroom</span>
         </button>
+      </div>
+
+      {/* filter tabs (their design-v2 library) */}
+      <div className="flex flex-wrap gap-gutter-xs" role="tablist" aria-label="Filter classrooms">
+        {(["all", "active", "done"] as const).map((f) => (
+          <button
+            key={f}
+            role="tab"
+            aria-selected={filter === f}
+            onClick={() => setFilter(f)}
+            className="px-gutter-md py-gutter-xs rounded font-label text-label-sm transition-colors duration-state-change"
+            style={{
+              background: filter === f ? "var(--color-fox)" : "var(--color-light-surface-container-lowest)",
+              color: filter === f ? "#fff" : "var(--color-light-on-surface-variant)",
+              border: "1px solid var(--color-light-outline-variant)"
+            }}
+          >
+            {f === "all" ? "All" : f === "active" ? "In progress" : "Completed"}
+          </button>
+        ))}
       </div>
 
       {loading && <p className="font-mono text-mono-sm">loading…</p>}
@@ -89,11 +115,11 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
         </section>
       )}
 
-      {lessons && lessons.length > 1 && (
+      {rows.length > 1 && (
         <section className="flex flex-col gap-gutter-md">
           <h2 className="font-headline text-title-lg">All classrooms</h2>
           <div className="grid gap-gutter-md" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-            {lessons.slice(1).map((l) => (
+            {rows.slice(1).map((l) => (
               <button
                 key={l.id}
                 onClick={() => onPlay(l.id)}

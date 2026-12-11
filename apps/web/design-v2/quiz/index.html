@@ -1,0 +1,479 @@
+<!DOCTYPE html><html lang="en"><head><script>window.KX_SCREEN="quiz"</script>
+<style id="kx-css">
+html{scroll-behavior:smooth}
+button,a,.classroom-card{transition:translate .22s cubic-bezier(.16,1,.3,1),scale .16s ease,transform .16s ease,background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .25s ease,opacity .2s ease}
+button:not(:disabled):hover,a[href]:hover{translate:0 -1px}
+button:not(:disabled):active{scale:.96}
+.classroom-card:hover{translate:0 -4px;box-shadow:0 14px 30px -12px rgba(162,57,0,.35)}
+html.dark .classroom-card:hover{box-shadow:0 14px 30px -12px rgba(0,0,0,.6)}
+canvas.pixel-fox{animation:kxBob 3.2s ease-in-out infinite}
+[data-component-id="badge-dot"]{animation:kxPulse 2.2s ease-out infinite}
+html.kx-theme *,html.kx-theme *::before,html.kx-theme *::after{transition:background-color .45s ease,color .45s ease,border-color .45s ease,fill .45s ease,stroke .45s ease!important}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(140,113,104,.4);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+@keyframes kxBob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes kxPulse{0%{box-shadow:0 0 0 0 rgba(100,143,123,.55)}70%,100%{box-shadow:0 0 0 7px rgba(100,143,123,0)}}
+@media (prefers-reduced-motion:reduce){canvas.pixel-fox,[data-component-id="badge-dot"]{animation:none}*{transition-duration:.01ms!important}}
+</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitsune — Quiz Scene</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-fox': '#D95D24',
+        'brand-sage': '#648F7B',
+        'brand-honey': '#FDC57E',
+        'light-primary': '#A23900',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C64F16',
+        'light-on-primary-container': '#FFFBFF',
+        'light-secondary': '#3D6754',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#BFEDD5',
+        'light-on-secondary-container': '#436D5A',
+        'light-tertiary': '#7C5417',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#986C2E',
+        'light-on-tertiary-container': '#FFFBFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F6',
+        'light-on-background': '#251914',
+        'light-surface': '#FFF8F6',
+        'light-surface-dim': '#ECD5CD',
+        'light-surface-bright': '#FFF8F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF1EC',
+        'light-surface-container': '#FFE9E2',
+        'light-surface-container-high': '#FBE3DB',
+        'light-surface-container-highest': '#F5DED6',
+        'light-on-surface': '#251914',
+        'light-surface-variant': '#FDDBD0',
+        'light-on-surface-variant': '#584239',
+        'light-outline': '#8C7168',
+        'light-outline-variant': '#DFC0B4',
+        'light-inverse-surface': '#3B2D28',
+        'light-inverse-on-surface': '#FFEDE7',
+        'light-inverse-primary': '#FFB599',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB599',
+        'dark-on-primary': '#5A1C00',
+        'dark-primary-container': '#EB6A30',
+        'dark-on-primary-container': '#360E00',
+        'dark-secondary': '#A3D0BA',
+        'dark-on-secondary': '#0A3728',
+        'dark-secondary-container': '#275140',
+        'dark-on-secondary-container': '#95C2AC',
+        'dark-tertiary': '#F4BD76',
+        'dark-on-tertiary': '#462A00',
+        'dark-tertiary-container': '#B88847',
+        'dark-on-tertiary-container': '#291700',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1C110C',
+        'dark-on-background': '#F5DED6',
+        'dark-surface': '#1C110C',
+        'dark-surface-dim': '#1C110C',
+        'dark-surface-bright': '#443631',
+        'dark-surface-container-lowest': '#160C08',
+        'dark-surface-container-low': '#251914',
+        'dark-surface-container': '#291D18',
+        'dark-surface-container-high': '#342722',
+        'dark-surface-container-highest': '#40322C',
+        'dark-on-surface': '#F5DED6',
+        'dark-surface-variant': '#584239',
+        'dark-on-surface-variant': '#DFC0B4',
+        'dark-outline': '#A78B80',
+        'dark-outline-variant': '#584239',
+        'dark-inverse-surface': '#F5DED6',
+        'dark-inverse-on-surface': '#3B2D28',
+        'dark-inverse-primary': '#A63B00',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'title': ['"Fredoka"', 'sans-serif'],
+        'body': ['"Source Sans 3"', 'sans-serif'],
+        'label': ['"Source Sans 3"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'slide-enter': '260ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'slide-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'slide-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    canvas.pixel-fox { image-rendering: pixelated; image-rendering: crisp-edges; }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+
+  <div class="min-h-screen flex flex-col" data-stitch-vh="min-h-screen===min-h-screen">
+    <!-- Custom Draggable Title Bar -->
+    <header class="h-10 px-gutter-md bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md select-none">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5 6L11.5 11.5C13 10.9 14.5 10.6 16 10.6C17.5 10.6 19 10.9 20.5 11.5L27 6L26 16.5C26 22.2 21.5 26.5 16 26.5C10.5 26.5 6 22.2 6 16.5L5 6Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
+            <path d="M9.5 17.5C10.2 16.2 12.2 16.2 12.9 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M19.1 17.5C19.8 16.2 21.8 16.2 22.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M13 21.5C14.2 23 17.8 23 19 21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="16" cy="20" r="1.4" fill="currentColor"></circle>
+          </svg>
+        </span>
+        <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Kitsune</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">Module 2 · Quiz Scene</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Engine active" class="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary"></span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">Llama-3.1-8B-Q4 · 42.8 tok/s</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button id="themeToggleBtn" type="button" aria-label="Toggle light or dark room theme" class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high active:scale-95">
+          <span id="themeIcon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs pl-gutter-xs border-l border-light-outline-variant dark:border-dark-outline-variant">
+          <button type="button" aria-label="Minimize window" class="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><span class="material-symbols-outlined text-label-lg" aria-hidden="true">remove</span></button>
+          <button type="button" aria-label="Maximize window" class="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><span class="material-symbols-outlined text-label-lg" aria-hidden="true">crop_square</span></button>
+          <button type="button" aria-label="Close window" class="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container hover:text-light-error dark:hover:text-dark-error"><span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
+      <!-- Sequential Progress Path -->
+      <nav aria-label="Module sequence" class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check_circle</span>
+            1. Lecture Slides
+          </span>
+          <span class="material-symbols-outlined text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check_circle</span>
+            2. Video Segment
+          </span>
+          <span class="material-symbols-outlined text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">quiz</span>
+            3. Quiz Unlocked
+          </span>
+        </div>
+
+        <span id="qCounter" data-design-text-token="mono-sm" class="font-mono text-mono-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">Question 1 of 3</span>
+      </nav>
+
+      <!-- Quiz Progress Bar -->
+      <div class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Quiz Progress</span>
+          <span id="quizRemainingLabel" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">1 of 3 · 2 questions left</span>
+        </div>
+        <div class="h-2.5 w-full rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+          <div id="quizProgressFill" class="h-full rounded-full bg-light-primary dark:bg-dark-primary transition-all duration-slide-enter" style="width: 33.33%"></div>
+        </div>
+      </div>
+
+      <!-- Quiz Board + Autonomous Fox -->
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-gutter-lg items-start">
+        <section aria-label="Quiz question" class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Leader Election &amp; Timeouts · Check</span>
+            <h1 id="qPrompt" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-gutter-xs">A 5-node Raft cluster is in Term 4. Node A times out first, increments its term to 5, and receives votes from itself, Node B, and Node C. What happens next?</h1>
+          </div>
+
+          <div id="optionsList" class="flex flex-col gap-gutter-sm">
+            <button type="button" data-idx="0" class="quiz-opt text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-lg hover:border-light-primary dark:hover:border-dark-primary transition-all duration-state-change active:scale-95">
+              A. Node A becomes leader for Term 5 and sends AppendEntries heartbeats to all followers.
+            </button>
+            <button type="button" data-idx="1" class="quiz-opt text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-lg hover:border-light-primary dark:hover:border-dark-primary transition-all duration-state-change active:scale-95">
+              B. Node A must wait for Nodes D and E to respond before claiming leadership.
+            </button>
+            <button type="button" data-idx="2" class="quiz-opt text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-lg hover:border-light-primary dark:hover:border-dark-primary transition-all duration-state-change active:scale-95">
+              C. Term 5 is aborted because Term 4 did not finish cleanly.
+            </button>
+          </div>
+
+          <!-- Feedback Box -->
+          <div id="feedbackBox" class="hidden rounded-md p-gutter-md border flex flex-col gap-gutter-xs">
+            <p id="feedbackTitle" data-design-text-token="label-lg" class="font-label text-label-lg"></p>
+            <p id="feedbackBody" data-design-text-token="body-md" class="font-body text-body-md"></p>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span id="scoreLabel" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Score: 0 / 3</span>
+            <button id="nextQBtn" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Next Question</span>
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Transparent Autonomous Fox Teacher -->
+        <aside class="flex flex-col items-center gap-gutter-xs p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+          <canvas id="quizFoxCanvas" width="144" height="144" class="pixel-fox w-32 h-32"></canvas>
+          <div class="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center shadow-sm">
+            <p id="quizFoxBubble" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"></p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script data-stitch-original-script="d71a2d6f98f65932===../../images/fox_thinking_strip.jpg|||43e6327e1cbe1c0e===../../images/fox_celebrating_strip.jpg|||2a80b50b488b932f===../../images/fox_disappointed_strip.jpg|||d71a2d6f98f65932===../../images/fox_thinking_strip.jpg">
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const themeIcon = document.getElementById("themeIcon");
+    themeToggleBtn.addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      themeIcon.textContent = isDark ? "light_mode" : "dark_mode";
+    });
+
+    function extractCleanFrames(img) {
+      const off = document.createElement("canvas"); off.width = img.width; off.height = img.height;
+      const octx = off.getContext("2d"); octx.drawImage(img, 0, 0);
+      const data = octx.getImageData(0, 0, off.width, off.height), d = data.data, W = off.width, H = off.height;
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 24 && d[i + 1] < 24 && d[i + 2] < 24) d[i + 3] = 0;
+      octx.putImageData(data, 0, 0);
+      const rowSum = new Int32Array(H);
+      for (let y = 0; y < H; y++) { let s = 0; for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) s++; rowSum[y] = s; }
+      let splitY = Math.floor(H * 0.5), minY = Infinity;
+      for (let y = Math.floor(H * 0.40); y <= Math.floor(H * 0.60); y++) if (rowSum[y] < minY) { minY = rowSum[y]; splitY = y; }
+      const frames = [];
+      for (const [y0, y1] of [[0, splitY], [splitY, H]]) {
+        const colSum = new Int32Array(W);
+        for (let x = 0; x < W; x++) { let s = 0; for (let y = y0; y < y1; y++) if (d[(y * W + x) * 4 + 3] > 0) s++; colSum[x] = s; }
+        const cuts = [0];
+        for (let c = 1; c < 4; c++) {
+          let bestX = Math.floor(W * (c / 4)), minX = Infinity;
+          for (let x = Math.floor(W * (c / 4 - 0.08)); x <= Math.floor(W * (c / 4 + 0.08)); x++) if (colSum[x] < minX) { minX = colSum[x]; bestX = x; }
+          cuts.push(bestX);
+        }
+        cuts.push(W);
+        for (let c = 0; c < 4; c++) {
+          const x0 = cuts[c], x1 = cuts[c + 1];
+          let minbx = x1, maxbx = x0, minby = y1, maxby = y0;
+          for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (d[(y * W + x) * 4 + 3] > 0) {
+            if (x < minbx) minbx = x; if (x > maxbx) maxbx = x; if (y < minby) minby = y; if (y > maxby) maxby = y;
+          }
+          if (maxbx > minbx && maxby > minby) frames.push([minbx, minby, maxbx - minbx + 1, maxby - minby + 1]);
+        }
+      }
+      return { sheet: off, frames };
+    }
+
+    let extracted = null, frame = 0, bubbleTimer = null;
+    const canvas = document.getElementById("quizFoxCanvas"), ctx = canvas.getContext("2d"), bubble = document.getElementById("quizFoxBubble");
+    function setFox(src, line) {
+      const img = new Image(); img.src = src; img.onload = () => { extracted = extractCleanFrames(img); frame = 0; };
+      if (bubbleTimer) clearInterval(bubbleTimer); bubble.textContent = ""; let i = 0;
+      bubbleTimer = setInterval(() => { bubble.textContent += line[i++]; if (i >= line.length) clearInterval(bubbleTimer); }, 24);
+    }
+    setInterval(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!extracted || !extracted.frames.length) return;
+      const [sx, sy, sw, sh] = extracted.frames[frame % extracted.frames.length];
+      const scale = Math.min((canvas.width - 10) / sw, (canvas.height - 10) / sh);
+      const dw = sw * scale, dh = sh * scale;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(extracted.sheet, sx, sy, sw, sh, (canvas.width - dw) / 2, canvas.height - dh - 4, dw, dh);
+      frame = (frame + 1) % extracted.frames.length;
+    }, 1000 / 8);
+
+    setFox("https://lh3.googleusercontent.com/aida/ALJJyrALHu07v0ibvjzEhyuyVFZ0Pc9PCI29V4Y4FUmnWcOzqbCdeIS0-k_FGZIIgmmzLlD0bp6wyYvIjTeNVp0hoL1RSlbFzAs5Fifeg-y_Jx8tA6HXmFSJ1-oJKtomsgzNDkL9OnEAKNExggejxDvUkNuM7O7uGHXUACTFeT38bzEYu-UwzGm5TcW9MtNAjOIEnscbhtKO_ts2K4b7NBdhH_y108lVjp9v7wNRpJAtm7wX78ISiax03F52doFGHto", "“Take your time—count the quorum!”");
+
+    const questions = [
+      {
+        q: "A 5-node Raft cluster is in Term 4. Node A times out first, increments its term to 5, and receives votes from itself, Node B, and Node C. What happens next?",
+        opts: [
+          "A. Node A becomes leader for Term 5 and sends AppendEntries heartbeats to all followers.",
+          "B. Node A must wait for Nodes D and E to respond before claiming leadership.",
+          "C. Term 5 is aborted because Term 4 did not finish cleanly."
+        ],
+        correct: 0,
+        explain: "3 out of 5 nodes is a majority quorum, so Node A immediately wins Term 5 and asserts authority via AppendEntries heartbeats."
+      },
+      {
+        q: "What prevents two candidates from splitting votes repeatedly across terms?",
+        opts: [
+          "A. Fixed 100ms heartbeats on all nodes.",
+          "B. Randomized election timeouts (e.g., 150–300ms).",
+          "C. Dropping all RequestVote RPCs for one term."
+        ],
+        correct: 1,
+        explain: "Randomized election timeouts ensure one server typically times out first and wins a majority before others become candidates."
+      },
+      {
+        q: "If a follower receives an AppendEntries RPC with a lower term than its currentTerm, what does it do?",
+        opts: [
+          "A. Accepts the entry and resets its term.",
+          "B. Rejects the RPC so the stale leader steps down.",
+          "C. Starts a new election immediately."
+        ],
+        correct: 1,
+        explain: "Raft rejects stale-term RPCs and returns its higher currentTerm so the partitioned leader steps down to follower."
+      }
+    ];
+
+    let qi = 0, score = 0;
+    function renderQ() {
+      const cur = questions[qi];
+      const left = questions.length - (qi + 1);
+      document.getElementById("qCounter").textContent = `Question ${qi + 1} of ${questions.length}`;
+      document.getElementById("quizRemainingLabel").textContent = left > 0 ? `${qi + 1} of ${questions.length} · ${left} question${left > 1 ? "s" : ""} left` : `${questions.length} of ${questions.length} · Last question!`;
+      document.getElementById("quizProgressFill").style.width = `${((qi + 1) / questions.length) * 100}%`;
+      document.getElementById("qPrompt").textContent = cur.q;
+      const list = document.getElementById("optionsList");
+      list.innerHTML = "";
+      cur.opts.forEach((txt, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "quiz-opt text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-lg hover:border-light-primary dark:hover:border-dark-primary transition-all duration-state-change active:scale-95";
+        b.textContent = txt;
+        b.addEventListener("click", () => handlePick(idx, b));
+        list.appendChild(b);
+      });
+      document.getElementById("feedbackBox").classList.add("hidden");
+    }
+
+    function handlePick(idx, btn) {
+      const cur = questions[qi], ok = idx === cur.correct;
+      const box = document.getElementById("feedbackBox");
+      box.classList.remove("hidden", "bg-light-secondary-container", "dark:bg-dark-secondary-container", "border-light-secondary", "dark:border-dark-secondary", "bg-light-error-container", "dark:bg-dark-error-container", "border-light-error", "dark:border-dark-error");
+      if (ok) {
+        score++;
+        document.getElementById("scoreLabel").textContent = `Score: ${score} / ${questions.length}`;
+        box.classList.add("bg-light-secondary-container", "dark:bg-dark-secondary-container", "border-light-secondary", "dark:border-dark-secondary", "text-light-on-secondary-container", "dark:text-dark-on-secondary-container");
+        document.getElementById("feedbackTitle").textContent = "Correct!";
+        setFox("https://lh3.googleusercontent.com/aida/ALJJyrDA173JwuQmGW3gwUkBpoCHFMqc7sUfNdN5xbxiZ5-Yq60xhIuAFW94OiJWihnvlAG7nJksLR-CWihynxKRR6HlNJr_v-dqojt1bpU2JkgDNL-hW2PBiyexgtlKMibDy-5Ban6Vauv1MFU0nJxSWa-AT5EimSljWwnFMdk-559_I-Spa5vSivTFM7sDDE5bLbCFnEoKTp-1NxXxE_2bf-7HZvhW7A6XeEwKyCGKOLkYQN7hRB9rGyp80K59ZlRLwXw", "“Nailed it! Majority quorum!”");
+      } else {
+        box.classList.add("bg-light-error-container", "dark:bg-dark-error-container", "border-light-error", "dark:border-dark-error", "text-light-on-error-container", "dark:text-dark-on-error-container");
+        document.getElementById("feedbackTitle").textContent = "Not quite—check the rule:";
+        setFox("https://lh3.googleusercontent.com/aida/ALJJyrCAhFhVJWkIIPjsFFmHb-YU2U8kKSpjhK8uY3MQq9qBdub1m_JKHaIuQ5fbt7jvcYYkmBB6Oyq-jDmPeGeBBov_u3XM3ltLj-SHx4EGiXNnp6KV_Y_Vq4Gvnpdgvjl9bnTDQFCkAjDqR7p065liGnoYvG19LJz7UU2iDgbKhEVH0dmagW_o-eys5qEhRCGNgdDx3WxtU8M4oswmdLmPrbkDC0k_TMzIuM2T2NwF-1FIYHoVZ5fEKgDOGuD3FhoB49VN", "“Let’s review that rule together.”");
+      }
+      document.getElementById("feedbackBody").textContent = cur.explain;
+    }
+
+    document.getElementById("nextQBtn").addEventListener("click", () => {
+      qi = (qi + 1) % questions.length;
+      renderQ();
+      setFox("https://lh3.googleusercontent.com/aida/ALJJyrALHu07v0ibvjzEhyuyVFZ0Pc9PCI29V4Y4FUmnWcOzqbCdeIS0-k_FGZIIgmmzLlD0bp6wyYvIjTeNVp0hoL1RSlbFzAs5Fifeg-y_Jx8tA6HXmFSJ1-oJKtomsgzNDkL9OnEAKNExggejxDvUkNuM7O7uGHXUACTFeT38bzEYu-UwzGm5TcW9MtNAjOIEnscbhtKO_ts2K4b7NBdhH_y108lVjp9v7wNRpJAtm7wX78ISiax03F52doFGHto", "“Here’s the next question!”");
+    });
+
+    renderQ();
+  </script>
+
+
+
+<script>
+(()=>{
+const S=window.KX_SCREEN,P=window.parent,root=document.documentElement;
+const go=to=>P.postMessage({kx:'go',to},'*');
+const R={library:[['t','New Classroom','new'],['t','Create First Classroom','new'],['t','Resume Class','player'],['t','Continue','player'],['t','Review','player']],
+player:[['t','Library','library']],setup1:[['i','skipIntroBtn','setup2']],
+setup2:[['t','Use This Room','setup3'],['t','Back','setup1']],setup3:[['t','Continue to Calibration','setup4'],['t','Back','setup2']],
+setup4:[['t','Continue to Micro-Demos','setup5'],['t','Back','setup3']],setup5:[['t','Skip to Library','library'],['t','Enter Library','library']],
+new:[['t','Generate Module Plan','plan']],plan:[['t','Back to Sources','new'],['t','Begin Class','prep']],
+prep:[['t','Back to Library','library'],['i','finishBuildBtn','player'],['t','Study Module 1','player']],
+recap:[['t','Continue','library']],now:[['t','Open','player']],video:[['t','Go to Quiz','quiz']]};
+const rail={'#library':'library','#new':'new','#now':'now','#tutor':'tutor','#settings':'settings'};
+document.addEventListener('click',e=>{
+  if(e.target.closest('#themeToggleBtn')){root.classList.add('kx-theme');setTimeout(()=>{root.classList.remove('kx-theme');P.postMessage({kx:'theme',dark:root.classList.contains('dark')},'*')},480);return}
+  const a=e.target.closest('a[href^="#"]');
+  if(a){e.preventDefault();const to=rail[a.getAttribute('href')];if(to&&to!==S)go(to);return}
+  const b=e.target.closest('button');if(!b)return;
+  const txt=b.textContent.replace(/\s+/g,' ').trim();
+  if(S==='setup1'&&b.id==='nextBeatBtn'){const l=document.getElementById('nextBeatLabel');if(l&&l.textContent.trim()==='Pick Your Room'){e.stopImmediatePropagation();go('setup2');return}}
+  for(const [k,v,to] of R[S]||[]){if(k==='i'?b.id===v:txt.includes(v)){e.stopImmediatePropagation();go(to);return}}
+},true);
+const setTheme=d=>{root.classList.toggle('dark',d);const i=document.getElementById('themeIcon');if(i)i.textContent=d?'light_mode':'dark_mode'};
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const EASE='cubic-bezier(.16,1,.3,1)';
+let ready=false;
+function enter(){
+  if(reduce){ready=true;return}
+  const cands=[...document.querySelectorAll('header,aside,section,article,nav a,main>*,.classroom-card,[class*="rounded-lg"][class*="border"],[class*="rounded-xl"][class*="border"]')]
+    .filter(el=>el.offsetParent!==null||getComputedStyle(el).position==='fixed');
+  const set=new Set(cands);
+  const top=cands.filter(el=>{let p=el.parentElement;while(p){if(set.has(p)&&!(el.matches('nav a')&&p.matches('aside')))return false;p=p.parentElement}return true});
+  const nested=cands.filter(el=>el.matches('nav a,.classroom-card'));
+  [...new Set([...top,...nested])].forEach((el,i)=>{
+    const hd=el.tagName==='HEADER';
+    el.animate([{opacity:0,transform:hd?'translateY(-12px)':'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:560,delay:Math.min(i*45,640),easing:EASE,fill:'backwards'});
+  });
+  document.querySelectorAll('[style*="width:"],[style*="width :"]').forEach((el,i)=>{
+    if(!/width\s*:\s*[\d.]+%/.test(el.getAttribute('style')||'')||el.offsetParent===null)return;
+    el.style.transformOrigin='left center';
+    el.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:900,delay:380+i*60,easing:EASE,fill:'backwards'});
+  });
+  setTimeout(()=>ready=true,120);
+}
+new MutationObserver(ms=>{if(!ready||reduce)return;for(const m of ms){const el=m.target;
+  if(m.oldValue&&/(^|\s)hidden(\s|$)/.test(m.oldValue)&&!el.classList.contains('hidden')&&el.offsetParent!==null)
+    el.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:420,easing:EASE})}})
+ .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
+addEventListener('message',e=>{const d=e.data;if(!d||!d.kx)return;if(d.kx==='theme')setTheme(d.dark);if(d.kx==='enter')enter()});
+})();
+</script>
+</body></html>
