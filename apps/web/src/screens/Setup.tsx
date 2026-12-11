@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { engine } from "../api/engine";
 import { useTeacherEvents } from "../hooks";
 import { formatEtaShort } from "../lib/format";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 const BEATS = [
   { title: "1. Drop a PDF, lecture, or topic", line: "PDFs, slides, YouTube links — I read them all, right here on your machine." },
@@ -76,7 +77,7 @@ function ColdOpen({ onNext }: { onNext: () => void }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-gutter-xl items-center">
         <div className="flex flex-col items-center gap-gutter-sm">
-          <canvas width={168} height={168} className="pixel-fox w-42 h-42" aria-hidden="true" />
+          <TeacherSprite state={teacherState} size={168} className="w-42 h-42" />
           <div className="w-full p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-sm">
             <p className="font-body text-body-md min-h-[56px]">{typed}</p>
           </div>
@@ -141,7 +142,7 @@ function PickRoom({ onNext }: { onNext: () => void }) {
               )}
             </div>
             <div className="rounded-md p-gutter-md flex flex-col items-center gap-gutter-xs" style={{ background: r === "light" ? "var(--color-light-surface-container-low)" : "var(--color-dark-surface)" }}>
-              <canvas width={136} height={136} className="pixel-fox w-34 h-34" aria-hidden="true" />
+              <TeacherSprite state={teacherState} size={136} className="w-34 h-34" />
               <p className="font-label text-label-sm">{r === "light" ? "\u201cBright, crisp, and easy on daytime eyes.\u201d" : "\u201cLow-glare focus for late study sessions.\u201d"}</p>
             </div>
           </button>
@@ -244,6 +245,7 @@ function Calibration({ onNext }: { onNext: () => void }) {
 /* 5 — What's Possible (their mockup: the micro-demo gallery) */
 function WhatsPossible({ onDone }: { onDone: () => void }) {
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   return (
     <main className="p-gutter-xl max-w-5xl mx-auto w-full flex flex-col justify-center gap-gutter-xl min-h-full">
       <StepHeader eyebrow="You're all set" title="What your teacher can do" sub="Each of these is a real classroom scene — not a demo." />

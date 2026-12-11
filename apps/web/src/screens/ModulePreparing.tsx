@@ -6,6 +6,7 @@
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { formatEtaShort } from "../lib/format";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 export function ModulePreparing({
   moduleIndex,
@@ -17,6 +18,7 @@ export function ModulePreparing({
   onBack: () => void;
 }) {
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   const probe = useAsync(() => engine.cachedProbe().catch(() => ({ cached: null, tokensPerScene: 2500 })), []);
   const eta = probe.data?.cached?.tokPerSec ? formatEtaShort(Math.round((4 * 2500) / probe.data.cached.tokPerSec)) : null;
 
@@ -39,7 +41,7 @@ export function ModulePreparing({
         className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm grid grid-cols-1 md:grid-cols-[200px_1fr] gap-gutter-xl items-center"
       >
         <div className="flex flex-col items-center gap-gutter-sm">
-          <canvas width={144} height={144} className="pixel-fox w-36 h-36" aria-hidden="true" />
+          <TeacherSprite state={teacherState} size={144} className="w-36 h-36" />
           <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center shadow-sm">
             <p className="font-label text-label-sm">{teacher?.text ?? "Still building this one — the others are on the easel."}</p>
           </div>

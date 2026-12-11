@@ -2,6 +2,7 @@
  *  fox + streaming status, module-by-module prepared states, finished list. */
 import { engine } from "../api/engine";
 import { useAsync, useJob, useTeacherEvents } from "../hooks";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 interface ModuleRow { index: number; id: string; title: string; scenes: number; state: string }
 
@@ -16,6 +17,7 @@ export function Now({
 }) {
   const { job, error } = useJob(jobId);
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   const lessons = useAsync(() => engine.lessons(), [job?.done]);
   const modules = (job as unknown as { modules?: ModuleRow[] } | null)?.modules ?? [];
   const ready = modules.filter((m) => m.state === "ready").length;
@@ -34,7 +36,7 @@ export function Now({
         <section className="flex flex-col gap-gutter-md">
           <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
             <div className="flex items-center gap-gutter-md">
-              <canvas width={96} height={96} className="pixel-fox w-24 h-24 shrink-0" aria-hidden="true" />
+              <TeacherSprite state={teacherState} size={96} className="w-24 h-24 shrink-0" />
               <div className="flex-1 flex flex-col gap-gutter-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-label text-label-lg">

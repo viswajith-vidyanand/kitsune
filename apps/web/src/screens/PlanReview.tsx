@@ -7,6 +7,7 @@ import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { formatEtaShort } from "../lib/format";
 import type { PlanManifestEntry } from "../api/engine";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 export function PlanReview({
   plan,
@@ -19,6 +20,7 @@ export function PlanReview({
 }) {
   const probe = useAsync(() => engine.cachedProbe().catch(() => ({ cached: null, tokensPerScene: 2500 })), []);
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   const total = plan.eta?.totalSeconds ?? 0;
   const scenesTotal = plan.manifest.reduce((n, m) => n + m.scenes, 0);
 
@@ -50,7 +52,7 @@ export function PlanReview({
         </div>
 
         <div className="w-48 flex flex-col items-center gap-gutter-xs shrink-0">
-          <canvas width={128} height={128} className="pixel-fox w-28 h-28" aria-hidden="true" />
+          <TeacherSprite state={teacherState} size={128} className="w-28 h-28" />
           <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center">
             <p className="font-label text-label-sm">{teacher?.text ?? "Here's the plan — reorder or skip anything."}</p>
           </div>

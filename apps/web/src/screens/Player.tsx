@@ -5,11 +5,14 @@
  * the sprite.
  */
 import { useState } from "react";
+import { SlideCanvas } from "@openmaic/renderer";
+import type { Slide } from "@openmaic/dsl";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import { gradeQuestion } from "../lib/format";
 import { QuizScene } from "../components/QuizScene";
 import { db } from "../api/db";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 interface SceneShape {
   id: string;
@@ -22,6 +25,7 @@ interface SceneShape {
 export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => void }) {
   const { data, loading, error } = useAsync(() => engine.lesson(lessonId), [lessonId]);
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState("");
   const [verdict, setVerdict] = useState<{ correct: boolean; review: boolean; explanation: string } | null>(null);
@@ -43,6 +47,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
 
   const scenes = (data.lesson.dsl?.modules ?? []).flatMap((m: { scenes: SceneShape[] }) => m.scenes ?? []) as SceneShape[];
   const scene = scenes[Math.min(index, Math.max(scenes.length - 1, 0))];
+  const slide = (scene?.content as { canvas?: Slide } | undefined)?.canvas;
   const done = data.lesson.progress.filter((p) => p.completed).length;
 
   const next = () => {
@@ -56,7 +61,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
     <main className="relative flex-1 p-gutter-lg max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-gutter-lg items-start">
       {/* the teacher's stage — the owner's <TeacherSprite> mounts on this canvas */}
       <aside className="lg:min-h-[420px] flex flex-col justify-start items-center gap-gutter-sm">
-        <canvas width={176} height={176} className="pixel-fox w-44 h-44" aria-hidden="true" />
+        <TeacherSprite state={teacherState} size={176} className="w-44 h-44" />
         <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm text-center">
           <p className="font-label text-label-sm">{teacher?.text ?? teacher?.type ?? "Ready when you are."}</p>
         </div>
@@ -121,17 +126,20 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
             onNext={next}
           />
         ) : (
-          <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm">
-            <h2 className="font-title text-title-lg mb-gutter-xs">{scene.title}</h2>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {scene.type === "slide"
-                ? "Slide scene — the renderer port (@openmaic/renderer) mounts here with your design."
-                : `${scene.type} scene.`}
-            </p>
-            <p className="mt-2 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <h2 className="font-title text-title-lg">{scene.title}</h2>
+            {slide ? (
+              <div className="overflow-hidden rounded-md" style={{ background: "var(--color-light-surface-container-low)" }}>
+                {/* the real slide, rendered by @openmaic/renderer (the owner's data) */}
+                <SlideCanvas slide={slide} />
+              </div>
+            ) : (
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{scene.type} scene</p>
+            )}
+            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {scene.actions?.length ?? 0} teaching actions · {scene.id}
             </p>
-            <button className="mt-4 chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={next}>
+            <button className="self-start chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={next}>
               Next scene →
             </button>
           </div>

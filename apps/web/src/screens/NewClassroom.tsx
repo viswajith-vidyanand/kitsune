@@ -4,6 +4,7 @@ import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
 import type { DocumentRecord } from "@learnsmith/core";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 const TABS = [
   { id: "files", label: "Files", icon: "upload_file" },
@@ -19,6 +20,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
   const [error, setError] = useState<string | null>(null);
   const formats = useAsync(() => engine.formats(), []);
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
 
   const refresh = () => engine.documents().then(setDocs).catch(() => {});
   useState(() => void refresh());
@@ -52,7 +54,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: Awaited<ReturnTy
   return (
     <main className="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
       <div className="flex items-center gap-gutter-md mt-gutter-xs">
-        <canvas width={112} height={112} className="pixel-fox w-28 h-28 shrink-0" aria-hidden="true" />
+        <TeacherSprite state={teacherState} size={112} className="w-28 h-28 shrink-0" />
         <div>
           <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">New classroom</h1>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">

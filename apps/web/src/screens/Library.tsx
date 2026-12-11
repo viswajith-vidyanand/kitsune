@@ -1,10 +1,12 @@
 /** Library — ported from the owner's library_home mockup, live data wired. */
 import { engine } from "../api/engine";
 import { useAsync, useTeacherEvents } from "../hooks";
+import { TeacherSprite, eventToState } from "../components/TeacherSprite";
 
 export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void; onNew: () => void }) {
   const { data: lessons, loading, error } = useAsync(() => engine.lessons(), []);
   const teacher = useTeacherEvents();
+  const teacherState = eventToState(teacher);
 
   const latest = lessons?.[0];
   const latestProgress = latest && latest.sceneCount > 0 ? Math.round((latest.completedScenes / latest.sceneCount) * 100) : 0;
@@ -34,7 +36,7 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
 
       {!loading && (!lessons || lessons.length === 0) && (
         <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col items-center gap-gutter-sm text-center">
-          <div className="w-36 h-36 pixel-fox" aria-hidden="true" />
+          <TeacherSprite state={teacherState} size={144} className="w-36 h-36" />
           <p className="font-headline text-title-lg">The room is quiet</p>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
             Drop a PDF, a YouTube link, or just tell the teacher what you want to learn — Module 1 begins while the rest build.
@@ -52,7 +54,7 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
         >
           {/* TeacherSprite mounts here (owner port); the canvas is its stage */}
           <div className="w-44 flex flex-col items-center gap-gutter-xs shrink-0">
-            <canvas width={144} height={144} className="pixel-fox w-36 h-36" aria-hidden="true" />
+            <TeacherSprite state={teacherState} size={144} className="w-36 h-36" />
             <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center">
               <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
                 {teacher?.text ?? "Ready when you are."}
