@@ -19,3 +19,6 @@ apps/.kitsune/
 
 # generated packaging resources (llama-server + DLLs, node runtime, engine bundle)
 apps/desktop/src-tauri/resources/
+
+# never track a stray nested clone
+/kitsune/
