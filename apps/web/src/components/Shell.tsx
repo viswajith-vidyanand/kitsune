@@ -2,7 +2,34 @@
  * Kitsune shell — ported 1:1 from the owner's prototype:
  * custom 40px draggable titlebar with pulsing status dot, theme toggle,
  * window controls, 224px side rail with Study Streak mini card.
+ *
+ * The window controls drive Tauri's core:window commands, which require
+ * explicit allow-* permissions in src-tauri/capabilities/default.json.
  */
+import { useEffect, useState } from "react";
+import { inTauri } from "../api/db";
+
+/** The live maximized state, so the button shows restore vs. maximize. */
+function useMaximized(): boolean {
+  const [max, setMax] = useState(false);
+  useEffect(() => {
+    if (!inTauri()) return;
+    let off: (() => void) | undefined;
+    void (async () => {
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const win = getCurrentWindow();
+        setMax(await win.isMaximized());
+        off = await win.onResized(async () => setMax(await win.isMaximized()));
+      } catch {
+        /* browser preview — no window to observe */
+      }
+    })();
+    return () => off?.();
+  }, []);
+  return max;
+}
+
 export function TitleBar({
   status,
   progress,
@@ -16,10 +43,12 @@ export function TitleBar({
   isDark?: boolean;
   onWindow?: (action: "minimize" | "maximize" | "close") => void;
 }) {
+  const maximized = useMaximized();
   return (
     <header
       className="titlebar h-10 shrink-0 px-gutter-md bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md select-none"
       data-tauri-drag-region
+      onDoubleClick={() => onWindow?.("maximize")}
     >
       <div className="flex items-center gap-gutter-sm">
         <span
@@ -87,10 +116,10 @@ export function TitleBar({
             <button
               type="button"
               onClick={() => onWindow("maximize")}
-              aria-label="Maximize window"
+              aria-label={maximized ? "Restore window" : "Maximize window"}
               className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change"
             >
-              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">crop_square</span>
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">{maximized ? "filter_none" : "crop_square"}</span>
             </button>
             <button
               type="button"

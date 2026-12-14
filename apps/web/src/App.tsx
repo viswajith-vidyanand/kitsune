@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { TitleBar, AppRail } from "./components/Shell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ResizeHandles } from "./components/ResizeHandles";
 import { Setup } from "./screens/Setup";
 import { Library } from "./screens/Library";
 import { NewClassroom } from "./screens/NewClassroom";
@@ -150,6 +151,7 @@ export function App() {
   if (!setupDone) {
     return (
       <ErrorBoundary>
+        <ResizeHandles />
         <div className="app-grid app-grid-setup">
           <TitleBar
             status={status}
@@ -189,6 +191,7 @@ export function App() {
 
   return (
     <ErrorBoundary>
+      <ResizeHandles />
       <div className={immersive ? "app-grid app-grid-immersive" : "app-grid"}>
         <TitleBar
           status={status}

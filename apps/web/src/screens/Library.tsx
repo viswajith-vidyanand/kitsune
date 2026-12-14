@@ -42,12 +42,13 @@ export function Library({
 
   const latest = allLessons[0];
   const latestProgress =
-    latest && latest.sceneCount > 0 ? Math.round((latest.completedScenes / latest.sceneCount) * 100) : 0;
+    latest && latest.sceneCount > 0 ? Math.min(100, Math.round((latest.completedScenes / latest.sceneCount) * 100)) : 0;
+  const latestDone = latest ? Math.min(latest.completedScenes, latest.sceneCount) : 0;
 
   const bubbleText = teacher?.text
     ? `“${teacher.text}”`
     : latest
-      ? `“Pick up at Scene ${Math.min(latest.completedScenes + 1, Math.max(latest.sceneCount, 1))}!”`
+      ? `“Pick up at Scene ${Math.min(latestDone + 1, Math.max(latest.sceneCount, 1))}!”`
       : "“Ready when you are!”";
 
   const showEmpty = !loading && (allLessons.length === 0 || previewEmpty);
@@ -113,7 +114,7 @@ export function Library({
                     Continue Where You Left Off
                   </span>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    Scene {Math.min(latest.completedScenes + 1, Math.max(latest.sceneCount, 1))} of {latest.sceneCount}
+                    Scene {Math.min(latestDone + 1, Math.max(latest.sceneCount, 1))} of {latest.sceneCount}
                   </span>
                 </div>
 
@@ -131,7 +132,7 @@ export function Library({
                     />
                   </div>
                   <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {latestProgress}% · {latest.completedScenes}/{latest.sceneCount} scenes
+                    {latestProgress}% · {latestDone}/{latest.sceneCount} scenes
                   </span>
                 </div>
               </div>

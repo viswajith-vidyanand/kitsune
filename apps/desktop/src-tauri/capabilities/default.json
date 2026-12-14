@@ -1,7 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Step 0: core window defaults. shell sidecar + SQLite permissions arrive in Steps 1–3.",
+  "description": "Core window defaults + the window controls our custom titlebar drives (close/minimize/toggle-maximize need explicit allow-* permissions; core:window:default only grants internal-toggle-maximize).",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:default"]
+  "permissions": [
+    "core:default",
+    "core:window:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize"
+  ]
 }

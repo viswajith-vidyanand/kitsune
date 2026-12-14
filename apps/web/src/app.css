@@ -24,11 +24,44 @@ html {
 .app-grid {
   display: grid;
   grid-template-rows: var(--titlebar-h, 40px) 1fr;
-  grid-template-columns: 224px 1fr;
+  grid-template-columns: 224px minmax(0, 1fr);
   grid-template-areas:
     "titlebar titlebar"
     "rail content";
   height: 100%;
+}
+
+/* Resizing: a frameless window's grab edges are only a couple of pixels wide.
+   These handles widen the hit area and drive Tauri's startResizeDragging
+   (apps/web/src/components/ResizeHandles.tsx) for a real native resize-drag. */
+.resize-handle {
+  position: fixed;
+  z-index: 70;
+  -webkit-app-region: no-drag;
+}
+.resize-handle.rh-n { top: 0; left: 10px; right: 10px; height: 10px; }
+.resize-handle.rh-s { bottom: 0; left: 10px; right: 10px; height: 10px; }
+.resize-handle.rh-e { top: 10px; bottom: 10px; right: 0; width: 10px; }
+.resize-handle.rh-w { top: 10px; bottom: 10px; left: 0; width: 10px; }
+.resize-handle.rh-ne { top: 0; right: 0; width: 18px; height: 18px; }
+.resize-handle.rh-nw { top: 0; left: 0; width: 18px; height: 18px; }
+.resize-handle.rh-se { bottom: 0; right: 0; width: 18px; height: 18px; }
+.resize-handle.rh-sw { bottom: 0; left: 0; width: 18px; height: 18px; }
+/* the rail must never swallow the west edge handles */
+.rail { z-index: 1; }
+
+/* Below ~900px the rail would squeeze the classroom — stack it instead of
+   letting the layout break when the user resizes narrow. */
+@media (max-width: 900px) {
+  .app-grid:not(.app-grid-setup) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "titlebar"
+      "content";
+  }
+  .app-grid:not(.app-grid-setup) .rail {
+    display: none;
+  }
 }
 
 .titlebar {
@@ -69,18 +102,28 @@ html.dark .content {
     "content";
 }
 
-/* rail collapse on narrow windows */
+/* Rail collapse on narrow windows — but NEVER on the immersive layouts
+   (player/recap): they have no rail, and a two-column template there squeezes
+   the content into the 64px gutter. */
 @media (max-width: 1100px) {
-  .app-grid {
+  .app-grid:not(.app-grid-immersive):not(.app-grid-setup) {
     grid-template-columns: 64px 1fr;
   }
-  .rail {
+  .app-grid:not(.app-grid-immersive) .rail {
     width: 64px !important;
   }
-  .rail .rail-label,
-  .rail .streak-card {
+  .app-grid:not(.app-grid-immersive) .rail .rail-label,
+  .app-grid:not(.app-grid-immersive) .rail .streak-card {
     display: none;
   }
+}
+
+/* the immersive layouts win over every media query above: one column, always */
+.app-grid-immersive {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-areas:
+    "titlebar"
+    "content" !important;
 }
 
 body {
