@@ -26,6 +26,7 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [asking, setAsking] = useState(false);
+  const [attaching, setAttaching] = useState<string | null>(null);
   const [inspected, setInspected] = useState<CitationItem | null>(null);
   const [foxMood, setFoxMood] = useState<FoxState>("pointing");
   const [foxLine, setFoxLine] = useState("“Ask anything—click any citation to inspect!”");
@@ -40,6 +41,26 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
     if (!asking || !teacher?.text) return;
     setFoxLine(`“${teacher.text}”`);
   }, [teacher?.text, asking]);
+
+  /** Attach a file into the grounding set — the same ingestion New Classroom uses. */
+  const attach = async (files: FileList) => {
+    for (const f of Array.from(files)) {
+      setAttaching(f.name);
+      try {
+        const b64 = btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
+        await engine.uploadDocument(f.name, f.type || "application/octet-stream", b64);
+        void docs.refresh();
+        setMessages((m) => [
+          ...m,
+          { role: "teacher", text: `Read ${f.name} — it's now part of what I answer from. Ask away.` }
+        ]);
+      } catch (e) {
+        setMessages((m) => [...m, { role: "teacher", text: `Couldn't read ${f.name}: ${e instanceof Error ? e.message : String(e)}` }]);
+      } finally {
+        setAttaching(null);
+      }
+    }
+  };
 
   const send = async (override?: string) => {
     const text = (override ?? draft).trim();
@@ -174,6 +195,22 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
                 void send();
               }}
             >
+              {/* attach a file straight into the grounding set (their "bring your files") */}
+              <label
+                className="shrink-0 px-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors"
+                title="Attach a PDF, slide, or notes file — it joins the sources the teacher answers from"
+              >
+                <span className="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                  attach_file
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  className="hidden"
+                  disabled={attaching !== null}
+                  onChange={(e) => e.target.files && void attach(e.target.files)}
+                />
+              </label>
               <input
                 type="text"
                 placeholder="Ask about your uploaded papers or lectures…"
@@ -190,6 +227,11 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
                 {asking ? "…" : "Ask"}
               </button>
             </form>
+            {attaching && (
+              <p className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                reading {attaching}…
+              </p>
+            )}
           </div>
         </section>
 

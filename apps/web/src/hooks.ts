@@ -42,10 +42,17 @@ export function useJob(jobId: string | null): { job: JobSnapshot | null; error: 
 }
 
 /** One-shot fetch with loading/error state (screens wrap this). */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | null; loading: boolean; error: string | null } {
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): {
+  data: T | null;
+  loading: boolean;
+  error: string | null;
+  /** re-run the fetch — for after a write (e.g. a newly attached document) */
+  refresh: () => void;
+} {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
   useEffect(() => {
@@ -58,6 +65,9 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | 
         (e) => alive && setError(e instanceof Error ? e.message : String(e))
       )
       .finally(() => alive && setLoading(false));
-  }, deps);
-  return { data, loading, error };
+    return () => {
+      alive = false;
+    };
+  }, [...deps, nonce]);
+  return { data, loading, error, refresh: () => setNonce((n) => n + 1) };
 }
