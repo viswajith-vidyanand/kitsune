@@ -17,6 +17,7 @@ import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
 import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, handleReview, type PlanContext } from "./routes.plan.js";
+import { handleFlashcards, handleFlashcardsDue, handleSeed, handleGrade } from "./routes.flashcards.js";
 import { retrieveBm25, chunkText, type Chunk, type TutorAnswer, type Citation } from "./routes/tutor.js";
 import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
 import { GenerationRunner } from "./agent/runner.js";
@@ -100,6 +101,23 @@ export function createEngine(
       }
       if (url.pathname === "/api/review" && req.method === "GET") {
         await handleReview(res, { cfg, storage } as PlanContext);
+        return;
+      }
+      // ── flashcards (spaced review) ──────────────────────────────────────────────
+      if (url.pathname === "/api/flashcards" && req.method === "GET") {
+        await handleFlashcards(res, { storage });
+        return;
+      }
+      if (url.pathname === "/api/flashcards/due" && req.method === "GET") {
+        await handleFlashcardsDue(res, { storage });
+        return;
+      }
+      if (url.pathname === "/api/flashcards/seed" && req.method === "POST") {
+        await handleSeed(res, req, { storage });
+        return;
+      }
+      if (url.pathname === "/api/flashcards/grade" && req.method === "POST") {
+        await handleGrade(res, req, { storage });
         return;
       }
       const outlineMatch = url.pathname.match(/^\/api\/outlines\/([\w-]+)$/);

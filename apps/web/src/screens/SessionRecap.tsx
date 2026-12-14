@@ -15,11 +15,14 @@ import type { ReviewSpot } from "@kitsune/core";
 export function SessionRecap({
   lessonId,
   streakDays = 1,
-  onContinue
+  onContinue,
+  onReview
 }: {
   lessonId: string;
   streakDays?: number;
   onContinue: () => void;
+  /** jump into spaced review for this classroom's cues */
+  onReview?: () => void;
 }) {
   const { data } = useAsync(() => engine.lesson(lessonId), [lessonId]);
   /** the learner's real weak spots across every classroom (engine /api/review) */
@@ -263,18 +266,32 @@ export function SessionRecap({
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Session Saved
               </span>
-              <p className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Return to Your Library</p>
+              <p className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Review these cues later</p>
             </div>
-            <button
-              type="button"
-              onClick={onContinue}
-              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
-            >
-              <span className="font-label text-label-lg">Continue</span>
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              {onReview && (
+                <button
+                  type="button"
+                  onClick={onReview}
+                  className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded border border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg transition-colors duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
+                >
+                  <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                    style
+                  </span>
+                  Review cues
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onContinue}
+                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
+              >
+                <span className="font-label text-label-lg">Continue</span>
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 arrow_forward
               </span>
-            </button>
+              </button>
+            </div>
           </section>
         </div>
       </div>

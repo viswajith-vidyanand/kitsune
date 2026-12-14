@@ -15,6 +15,7 @@ import { Now } from "./screens/Now";
 import { Player } from "./screens/Player";
 import { SessionRecap } from "./screens/SessionRecap";
 import { TutorChat } from "./screens/TutorChat";
+import { Review } from "./screens/Review";
 import { Settings } from "./screens/Settings";
 import { engine, type PlanResponse } from "./api/engine";
 import { inTauri } from "./api/db";
@@ -27,10 +28,11 @@ type Route =
   | "now"
   | "player"
   | "recap"
+  | "review"
   | "tutor"
   | "settings";
 
-const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "tutor", "settings"];
+const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "review", "tutor", "settings"];
 
 function route(): Route {
   const h = location.hash.replace("#/", "") as Route;
@@ -59,6 +61,8 @@ export function App() {
   const [outlineId, setOutlineId] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [scenesCleared, setScenesCleared] = useState(0);
+  /** cues due for spaced review — the rail's Review badge */
+  const [dueBadge, setDueBadge] = useState(0);
 
   const selectLesson = useCallback((id: string) => {
     localStorage.setItem("kitsune.lastLessonId", id);
@@ -87,6 +91,11 @@ export function App() {
         );
         const cleared = lessons.reduce((n, l) => n + (l.completedScenes ?? 0), 0);
         setScenesCleared(cleared);
+        // cues due for spaced review — the rail badge
+        engine
+          .dueCards()
+          .then((r) => setDueBadge(Array.isArray(r?.cards) ? r.cards.length : 0))
+          .catch(() => {});
         if (lessons.length > 0) {
           setLessonId((cur) => {
             if (cur && lessons.some((l) => l.id === cur)) return cur;
@@ -191,6 +200,7 @@ export function App() {
             active={view}
             onNavigate={go}
             badge={jobId ? 1 : 0}
+            dueBadge={dueBadge}
             streakDays={streakDays}
             scenesCleared={scenesCleared}
           />
@@ -295,8 +305,11 @@ export function App() {
               lessonId={lessonId}
               streakDays={streakDays}
               onContinue={() => go("library")}
+              onReview={() => go("review")}
             />
           )}
+
+          {view === "review" && <Review lessonId={lessonId} onExit={() => go("library")} />}
 
           {view === "recap" && !lessonId && (
             <main className="flex-1 p-gutter-xl max-w-2xl mx-auto w-full flex flex-col justify-center gap-gutter-md">
@@ -316,6 +329,8 @@ export function App() {
           )}
 
           {view === "tutor" && <TutorChat lessonId={lessonId} />}
+
+          {view === "review" && <Review lessonId={lessonId} onExit={() => go("library")} />}
 
           {view === "settings" && (
             <Settings

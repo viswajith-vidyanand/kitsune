@@ -111,6 +111,7 @@ const RAIL_ITEMS = [
   { id: "library", label: "Library", icon: "local_library" },
   { id: "intake", label: "New", icon: "add_box" },
   { id: "now", label: "Now", icon: "bolt" },
+  { id: "review", label: "Review", icon: "style" },
   { id: "tutor", label: "Tutor", icon: "forum" },
   { id: "settings", label: "Settings", icon: "tune" }
 ] as const;
@@ -119,12 +120,15 @@ export function AppRail({
   active,
   onNavigate,
   badge = 0,
+  dueBadge = 0,
   streakDays = 0,
   scenesCleared = 0
 }: {
   active: string;
   onNavigate: (v: string) => void;
   badge?: number;
+  /** cues due for spaced review — the Review item's badge */
+  dueBadge?: number;
   streakDays?: number;
   scenesCleared?: number;
 }) {
@@ -155,6 +159,11 @@ export function AppRail({
                 <span className="rail-label font-label text-label-lg">{it.label}</span>
               </span>
               {badge > 0 && it.id === "now" && (
+                  <span className="ml-auto inline-flex items-center justify-center h-5 min-w-5 px-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm">
+                    {badge}
+                  </span>
+                )}
+                {dueBadge > 0 && it.id === "review" && (
                 <span
                   data-component-id="badge-numeric"
                   className={`inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full tabular-nums ${

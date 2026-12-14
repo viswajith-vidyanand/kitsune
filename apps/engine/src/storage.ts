@@ -16,7 +16,8 @@ import { MIGRATIONS_DIR } from "./paths.js";
 export const MIGRATIONS: { version: number; file: string }[] = [
   { version: 1, file: "001_init.sql" },
   { version: 2, file: "002_documents_text.sql" },
-  { version: 3, file: "003_answer_evidence.sql" }
+  { version: 3, file: "003_answer_evidence.sql" },
+  { version: 4, file: "004_flashcards.sql" }
 ];
 
 export interface EngineStorage {
@@ -46,6 +47,16 @@ export interface EngineStorage {
     ) => void;
     get: (lessonId: string) => unknown[];
     all: () => unknown[];
+  };
+  flashcards: {
+    /** insert cards, ignoring duplicates by (lesson, question) */
+    add: (cards: Record<string, unknown>[]) => void;
+    /** the cues due now, oldest-due first — new cards count as due */
+    due: (limit?: number) => unknown[];
+    list: () => unknown[];
+    /** persist one rating's schedule result */
+    grade: (id: string, patch: Record<string, unknown>) => void;
+    count: () => { total: number; due: number };
   };
   close: () => void;
 }
@@ -182,5 +193,49 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
       ).all()
   };
 
-  return { documents, jobs, lessons, progress, close: () => db.close() };
+  const flashcards = {
+    add: (cards: Record<string, unknown>[]) => {
+      const stmt = db.prepare(
+        `INSERT OR IGNORE INTO flashcards
+         (id, lesson_id, scene_id, topic, question, answer, state, due_at, interval, ease, reps, lapses, last_grade, created_at, updated_at)
+         VALUES (@id, @lessonId, @sceneId, @topic, @question, @answer, 'new', @dueAt, 0, 2.5, 0, 0, NULL, @ts, @ts)`
+      );
+      const now = new Date().toISOString();
+      const run = db.transaction((rows: Record<string, unknown>[]) => {
+        for (const c of rows) stmt.run({ ...c, dueAt: now, ts: now });
+      });
+      run(cards);
+    },
+    due: (limit = 20) =>
+      db
+        .prepare(
+          `SELECT id, lesson_id AS lessonId, scene_id AS sceneId, topic, question, answer, state,
+                  due_at AS dueAt, interval, ease, reps, lapses, last_grade AS lastGrade
+           FROM flashcards WHERE due_at <= ? ORDER BY due_at ASC LIMIT ?`
+        )
+        .all(new Date().toISOString(), limit),
+    list: () =>
+      db
+        .prepare(
+          `SELECT id, lesson_id AS lessonId, scene_id AS sceneId, topic, question, answer, state,
+                  due_at AS dueAt, interval, ease, reps, lapses, last_grade AS lastGrade
+           FROM flashcards ORDER BY created_at DESC`
+        )
+        .all(),
+    grade: (id: string, patch: Record<string, unknown>) =>
+      db
+        .prepare(
+          `UPDATE flashcards SET state=@state, due_at=@dueAt, interval=@interval, ease=@ease,
+            reps=@reps, lapses=@lapses, last_grade=@lastGrade, updated_at=@ts WHERE id=@id`
+        )
+        .run({ ...patch, ts: new Date().toISOString(), id }),
+    count: () => {
+      const now = new Date().toISOString();
+      const total = db.prepare("SELECT COUNT(*) AS n FROM flashcards").get() as { n: number };
+      const due = db.prepare("SELECT COUNT(*) AS n FROM flashcards WHERE due_at <= ?").get(now) as { n: number };
+      return { total: total.n, due: due.n };
+    }
+  };
+
+  return { documents, jobs, lessons, progress, flashcards, close: () => db.close() };
 }

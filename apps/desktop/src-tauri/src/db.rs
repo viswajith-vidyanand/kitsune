@@ -85,7 +85,8 @@ impl Db {
         let migrations: Vec<(i64, &str)> = vec![
             (1, include_str!("../migrations/001_init.sql")),
             (2, include_str!("../migrations/002_documents_text.sql")),
-            (3, include_str!("../migrations/003_answer_evidence.sql"))
+            (3, include_str!("../migrations/003_answer_evidence.sql")),
+            (4, include_str!("../migrations/004_flashcards.sql"))
         ];
         for (version, sql) in migrations {
             if version <= current {

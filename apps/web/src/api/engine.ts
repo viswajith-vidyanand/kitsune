@@ -7,6 +7,23 @@ import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemIn
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
+/** A spaced-review card. State and schedule belong to the topic, not the cue. */
+export interface Flashcard {
+  id: string;
+  lessonId: string | null;
+  sceneId: string | null;
+  topic: string;
+  question: string;
+  answer: string;
+  state: "new" | "learning" | "review";
+  dueAt: string;
+  interval: number;
+  ease: number;
+  reps: number;
+  lapses: number;
+  lastGrade: string | null;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${ENGINE_BASE}${path}`, {
     ...init,
@@ -70,6 +87,20 @@ export const engine = {
   lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
   /** what the learner got wrong, across every classroom — the recap + planner read it */
   review: () => req<{ spots: ReviewSpot[]; count: number }>("/api/review"),
+
+  flashcards: () => req<{ cards: Flashcard[]; total: number; due: number }>("/api/flashcards"),
+  dueCards: () => req<{ cards: Flashcard[]; count: number }>("/api/flashcards/due"),
+  seedCards: (lessonId: string) =>
+    req<{ added: number; total: number; due: number }>("/api/flashcards/seed", {
+      method: "POST",
+      body: JSON.stringify({ lessonId }),
+      signal: AbortSignal.timeout(120_000)
+    }),
+  gradeCard: (id: string, grade: "again" | "hard" | "good" | "easy") =>
+    req<{ card: { id: string; state: string; dueAt: string; intervalDays: number }; dueRemaining: number }>(
+      "/api/flashcards/grade",
+      { method: "POST", body: JSON.stringify({ id, grade }) }
+    ),
   lesson: (lessonId: string) => req<{ lesson: LessonDetail }>(`/api/lessons/${lessonId}`).then((r) => r.lesson),
 
   /** Grounded tutor answer — BM25 retrieval over the ingested documents with citations. */
