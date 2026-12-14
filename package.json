@@ -15,7 +15,9 @@
     "dev:web": "pnpm --filter web dev",
     "dev:engine": "pnpm --filter @kitsune/engine start",
     "lint": "pnpm -r lint",
-    "desktop": "pnpm --filter desktop tauri"
+    "desktop": "pnpm --filter desktop tauri",
+    "check": "node scripts/check.mjs",
+    "verify-feature": "node scripts/verify-feature.mjs"
   },
   "pnpm": {
     "overrides": {

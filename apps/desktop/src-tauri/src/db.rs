@@ -438,9 +438,9 @@ mod tests {
     #[test]
     fn migration_is_idempotent() {
         let db = Db::init_memory();
-        assert_eq!(db.migrations_applied().unwrap(), 3); // 001 + 002 + 003
+        assert_eq!(db.migrations_applied().unwrap(), 4); // 001..004
         db.migrate().unwrap(); // second run applies nothing
-        assert_eq!(db.migrations_applied().unwrap(), 3);
+        assert_eq!(db.migrations_applied().unwrap(), 4);
     }
 
     #[test]

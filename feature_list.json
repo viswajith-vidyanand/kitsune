@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "note": "Machine-readable scope. state: planned | active | passing. Never set passing by hand — make verify-feature F=<id> runs the verification and flips it.",
+  "features": [
+    {
+      "id": "F01",
+      "behavior": "Ingest the owner's materials (PDF/PPTX/TXT/MD, YouTube links, web pages) into the local store",
+      "verification": "pnpm check && node scripts/verify-ingest.mjs",
+      "state": "passing",
+      "evidence": "engine tests cover file/web/media ingestion; live-verified with the owner's KTU PDFs (3 documents in the DB)"
+    },
+    {
+      "id": "F02",
+      "behavior": "Plan an exam-weighted outline from the ingested materials, priced with a measured ETA",
+      "verification": "pnpm check && node scripts/verify-plan.mjs",
+      "state": "passing",
+      "evidence": "smoke:plan + live plan runs; per-module ETA comes from cachedProbe"
+    },
+    {
+      "id": "F03",
+      "behavior": "Build modules in the background (module 1 first, class begins fast) and survive restarts",
+      "verification": "pnpm check && node scripts/verify-generate.mjs",
+      "state": "passing",
+      "evidence": "staggered queue in jobs table; crash-safe partial lessons; sweep on boot"
+    },
+    {
+      "id": "F04",
+      "behavior": "Teach: play scenes (slides/video/quiz) with the fox teacher, sequentially unlocking",
+      "verification": "pnpm check && node scripts/verify-player.mjs",
+      "state": "passing",
+      "evidence": "Player + QuizScene + VideoScene ported from the owner's deck; live lesson played end-to-end"
+    },
+    {
+      "id": "F05",
+      "behavior": "Grade quiz answers deterministically and explain either way",
+      "verification": "pnpm check && node scripts/verify-quiz.mjs",
+      "state": "passing",
+      "evidence": "gradeQuestion unit-tested; wrong answers show the explanation, never a silent score"
+    },
+    {
+      "id": "F06",
+      "behavior": "Ground tutor answers in the learner's materials with citations",
+      "verification": "pnpm check && node scripts/verify-tutor.mjs",
+      "state": "passing",
+      "evidence": "/api/tutor/chat BM25 + citations, live-verified with 4 citations on real PDF text"
+    },
+    {
+      "id": "F07",
+      "behavior": "Install as a real Windows app that brings its own model server and engine",
+      "verification": "pnpm check && node scripts/verify-install.mjs",
+      "state": "passing",
+      "evidence": "Kitsune_0.1.0_x64-setup.exe (419 MB) installed at %LOCALAPPDATA%\\Kitsune; sidecars auto-started; routes answer from the installed binary"
+    },
+    {
+      "id": "F08",
+      "behavior": "Capture the learner's reasoning + confidence on every answer, feed the planner and the recap",
+      "verification": "pnpm check && node scripts/verify-pedagogy.mjs",
+      "state": "passing",
+      "evidence": "migration 003; QuizScene think-out-loud field; /api/review live-verified (confident miss surfaced with the learner's words)"
+    },
+    {
+      "id": "F09",
+      "behavior": "Spaced recall: cards seeded from a classroom's questions, scheduled deterministically, reviewed Again/Hard/Good/Easy",
+      "verification": "pnpm check && node scripts/verify-flashcards.mjs",
+      "state": "passing",
+      "evidence": "scheduler unit tests (learning ladder, lapse, easy>hard, weighted cues); live seed→due→grade loop on the real DB"
+    },
+    {
+      "id": "F10",
+      "behavior": "Calibrated quiz grading with Kev-0.8B (deterministic grader stays the default)",
+      "verification": "pnpm check && node scripts/verify-kev.mjs",
+      "state": "planned",
+      "evidence": "Kev installed via uv from source (D17); not yet integrated into the grade path"
+    },
+    {
+      "id": "F11",
+      "behavior": "First-run model download in the installed app (no manual fetch-sidecars on a fresh machine)",
+      "verification": "node scripts/verify-fresh-install.mjs",
+      "state": "planned",
+      "evidence": "currently the model must be staged at %LOCALAPPDATA%\\dev.kitsune.app\\models\\ by hand"
+    },
+    {
+      "id": "F12",
+      "behavior": "Full-loop re-verification inside the installed app after the pedagogy + flashcards work",
+      "verification": "node scripts/verify-installed-loop.mjs",
+      "state": "planned",
+      "evidence": "migrations 003/004 must apply on first boot of the installed copy"
+    }
+  ]
+}
