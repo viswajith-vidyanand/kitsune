@@ -4,31 +4,34 @@
 
 ## Current State
 
-- **Commit:** see `git log --oneline -1` (history: `git log --oneline | head -20`)
-- **`make check`:** engine typecheck clean · 62/62 engine tests · 5/5 Rust tests · web typecheck clean · vite build green
-- **Installed app:** `%LOCALAPPDATA%\Kitsune\kitsune.exe` — self-sufficient (starts its own llama-server + engine), live-verified against the real DB
+- **Commit:** see `git log --oneline -1`
+- **`pnpm check`:** engine typecheck clean · 66/66 engine tests · 5/5 Rust tests · web typecheck clean · vite build green
+- **Browser pass:** every screen driven in a real browser (setup → library → player/quiz → review → knowledge → tutor → settings) with **zero console errors**; three real bugs found and fixed on the way (duplicate React keys in the graph, quiz evidence only persisted on the last answer, progress writes dropped in browser mode)
+- **Installed app:** `%LOCALAPPDATA%\Kitsune\kitsune.exe` — self-sufficient (starts its own llama-server + engine); installer rebuild in flight with today's work
 - **Servers for dev:** llama-server on 8080 + engine on 8781 (`pnpm --filter @kitsune/engine start:once`) — stop them before launching the *installed* app, or the ports collide
 
 ## Done (shipped + verified)
 
 - **Steps 1–12** of `plans/kitsune-mvp.md`: ingestion (files/YouTube/web), planning, staggered module builds, tutor (grounded, BM25 + citations), export, jobs API, all 16 screens ported from the owner's design deck (`apps/web/design-v2/`), NSIS installer.
-- **White-screen crash fixed** (undefined `teacherState` in Setup) + 45 type errors resolved; error boundary added so a crash never blanks the app.
+- **White-screen crash fixed** + 45 type errors resolved; error boundary so a crash never blanks the app.
 - **Packaging made real:** engine bundled to one CJS file, structure-preserving resources map, model discovery, `docs/packaging.md`.
-- **Pedagogy core:** every quiz answer captures the learner's reasoning + confidence; `/api/review` turns wrong answers into review spots (confident misses first); the planner weaves them into the next outline; the recap's "what to review" is real.
-- **Spaced recall:** flashcards seeded from a classroom's own quiz questions (no model call), deterministic SM-2 scheduler, Review screen.
-- **Tutor:** attach files straight into the chat.
+- **Pedagogy core:** every quiz answer captures reasoning + confidence (written at grade time); `/api/review` turns wrong answers into review spots (confident misses first); the planner weaves them into the next outline; the recap's "what to review" is real.
+- **Spaced recall:** flashcards seeded from a classroom's own quiz questions (no model call), deterministic SM-2 scheduler, Review screen — verified live (seed → due → grade → rescheduled).
+- **The knowledge map:** derived graph (lessons/modules/scenes + weak-spot nodes + cross-classroom carry edges), dependency-free SVG force layout, Knowledge screen — verified live.
+- **Tutor:** attach files straight into the chat; grounded answers quote real passage text.
+- **Harness:** AGENTS.md, PROGRESS.md, feature_list.json, `pnpm check` — the repo's own audit scores 7/7 must-haves.
 - Project renamed to Kitsune (repo, packages, `dev.kitsune.app`, DB migrated with all lessons).
 
 ## In Progress
 
-- *(nothing mid-flight — pick the next `F##` from `feature_list.json`)*
+- **Installer rebuild** with today's pedagogy/flashcards/graph work (NSIS, ~12 min), then the full-loop verification inside the installed app.
 
 ## Next Steps (in order)
 
-1. **Kev-0.8B calibrated quiz grading** (D17) — deterministic grader stays the default; Kev only where evidence justifies it.
-2. **Bundle the model into a first-run download flow** — the fresh-machine path still needs `scripts/fetch-sidecars.mjs --tool chat-model`; the installed app should offer it.
-3. **Re-verify the full loop in the installed app** after the pedagogy/flashcard work (migrations 003/004 must apply on first boot).
-4. **Rebuild the installer** (it predates the pedagogy + flashcards work).
+1. **Verify the full loop in the installed app** (F12) — migrations 003/004 must apply on first boot; the same browser pass against the packaged binary.
+2. **Kev-0.8B calibrated quiz grading** (F10) — deterministic grader stays the default; Kev only where evidence justifies it.
+3. **First-run model download in the installed app** (F11) — a fresh machine still needs `scripts/fetch-sidecars.mjs --tool chat-model`.
+4. Audio (dictation/TTS) — explicitly deferred by the owner until the app is solid.
 
 ## Blockers
 

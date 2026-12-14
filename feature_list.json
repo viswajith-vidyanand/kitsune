@@ -85,6 +85,20 @@
       "verification": "node scripts/verify-installed-loop.mjs",
       "state": "planned",
       "evidence": "migrations 003/004 must apply on first boot of the installed copy"
+    },
+    {
+      "id": "F13",
+      "behavior": "The knowledge map: a derived graph of classrooms, modules, scenes, weak spots and ideas that carry across rooms",
+      "verification": "pnpm check && node scripts/verify-graph.mjs",
+      "state": "passing",
+      "evidence": "graph derivation unit-tested (structure, evidence-only strength, carry edges, outline skipping); Knowledge screen driven in a real browser with zero console errors; duplicate-key bug found there and fixed"
+    },
+    {
+      "id": "F14",
+      "behavior": "Every screen driven in a real browser with zero console errors (the UI pass)",
+      "verification": "pnpm check && node scripts/verify-ui-pass.mjs",
+      "state": "passing",
+      "evidence": "setup(5 steps, live probe 53.4 tok/s) → library → player/quiz(reasoning+confidence+repair) → review(grade) → knowledge → tutor(grounded answer) → settings(live hardware); three bugs found and fixed"
     }
   ]
 }
