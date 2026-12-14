@@ -1,25 +1,11 @@
 /**
- * TeacherSprite â€” the owner's fox rig, ported from
- * design/stitch_character_sprite_animation_frames/fox_sprite_animations/code.html.
- *
- * 11 canvas animations, each a 4Ã—2 frame strip. The rig auto-returns to the idle
- * hub after a non-hub animation plays through (their behavior, preserved).
- * The engine's TeacherEvent stream drives the state (ui-spec Â§13 mapping).
+ * TeacherSprite — the owner's pixel-art fox rig, rendered from the clean 4×2
+ * transparent PNG sheets in /sprites/fox/<state>.png with nearest-neighbor
+ * crisp scaling and bottom-center anchoring. Also exports useTypewriter for
+ * the fox's speech bubbles across screens.
  */
 import { useEffect, useRef, useState } from "react";
 import type { TeacherEvent } from "@kitsune/core";
-
-/** 4Ã—2 grid rects, fractional, exactly as in the owner's rig. */
-const GRID4X2: [number, number, number, number][] = [
-  [0.0, 0.03, 0.25, 0.49],
-  [0.25, 0.03, 0.25, 0.49],
-  [0.5, 0.03, 0.25, 0.49],
-  [0.75, 0.03, 0.25, 0.49],
-  [0.0, 0.5, 0.25, 0.49],
-  [0.25, 0.5, 0.25, 0.49],
-  [0.5, 0.5, 0.25, 0.49],
-  [0.75, 0.5, 0.25, 0.49]
-];
 
 const ANIMATIONS = [
   { id: "idle", isHub: true },
@@ -37,7 +23,13 @@ const ANIMATIONS = [
 
 export type FoxState = (typeof ANIMATIONS)[number]["id"];
 
-/** TeacherEvent â†’ rig state (ui-spec Â§13 map). */
+const GRID_COLS = 4;
+const GRID_ROWS = 2;
+const TOTAL_FRAMES = GRID_COLS * GRID_ROWS;
+const SHEET = (id: string) => `/sprites/fox/${id}.png`;
+const FPS = 8;
+
+/** TeacherEvent → rig state (ui-spec §13 map). */
 export function eventToState(e: TeacherEvent | null): FoxState {
   switch (e?.type) {
     case "speech":
@@ -68,16 +60,52 @@ export function eventToState(e: TeacherEvent | null): FoxState {
   }
 }
 
-const SHEET = (id: string) => `/sprites/fox/${id}.png`;
-const FPS = 8;
+/** Typewriter text component — isolated so typing never re-renders parent screens. */
+export function TypewriterText({
+  text,
+  speedMs = 22,
+  className
+}: {
+  text: string;
+  speedMs?: number;
+  className?: string;
+}) {
+  const typed = useTypewriter(text, speedMs);
+  return <span className={className}>{typed}</span>;
+}
+
+/** Typewriter hook matching the owner's prototype speech bubbles. */
+export function useTypewriter(text: string, speedMs = 22): string {
+  const [typed, setTyped] = useState(text);
+  useEffect(() => {
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !text) {
+      setTyped(text);
+      return;
+    }
+    setTyped("");
+    let i = 0;
+    const t = window.setInterval(() => {
+      i += 1;
+      setTyped(text.slice(0, i));
+      if (i >= text.length) window.clearInterval(t);
+    }, speedMs);
+    return () => window.clearInterval(t);
+  }, [text, speedMs]);
+  return typed;
+}
 
 export function TeacherSprite({
   state,
   size = 144,
+  fps = FPS,
+  loop = false,
   className
 }: {
   state?: FoxState;
   size?: number;
+  fps?: number;
+  loop?: boolean;
   className?: string;
 }) {
   const [current, setCurrent] = useState<FoxState>(state ?? "idle");
@@ -91,7 +119,6 @@ export function TeacherSprite({
     frameRef.current = 0;
   }, [state]);
 
-  // preload all sheets once
   useEffect(() => {
     for (const a of ANIMATIONS) {
       if (imagesRef.current.has(a.id)) continue;
@@ -106,47 +133,60 @@ export function TeacherSprite({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     let last = 0;
     let acc = 0;
+
+    const draw = () => {
+      const img = imagesRef.current.get(current);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (img?.complete && img.naturalWidth > 0) {
+        const idx = reduced ? 0 : frameRef.current % TOTAL_FRAMES;
+        const col = idx % GRID_COLS;
+        const row = Math.floor(idx / GRID_COLS);
+        const cellW = img.naturalWidth / GRID_COLS;
+        const cellH = img.naturalHeight / GRID_ROWS;
+        const scale = Math.min((canvas.width - 8) / cellW, (canvas.height - 8) / cellH);
+        const dw = cellW * scale;
+        const dh = cellH * scale;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          img,
+          col * cellW,
+          row * cellH,
+          cellW,
+          cellH,
+          (canvas.width - dw) / 2,
+          canvas.height - dh - 2,
+          dw,
+          dh
+        );
+      }
+    };
 
     const tick = (t: number) => {
       if (!last) last = t;
       acc += t - last;
       last = t;
-      const step = 1000 / FPS;
+      const step = 1000 / fps;
       const anim = ANIMATIONS.find((a) => a.id === current) ?? ANIMATIONS[0]!;
-      if (acc >= step) {
+      if (!reduced && acc >= step) {
         acc -= step;
         frameRef.current += 1;
-        // auto-return to the idle hub after a non-hub animation finishes (their behavior)
-        if (frameRef.current >= GRID4X2.length) {
-          if (!anim.isHub) setCurrent("idle");
+        if (frameRef.current >= TOTAL_FRAMES) {
+          if (!anim.isHub && !loop) setCurrent("idle");
           frameRef.current = 0;
         }
       }
-      const img = imagesRef.current.get(current);
-      const rect = GRID4X2[frameRef.current % GRID4X2.length];
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (img?.complete && img.naturalWidth > 0 && rect) {
-        const [rx, ry, rw, rh] = rect;
-        ctx.drawImage(
-          img,
-          rx * img.naturalWidth,
-          ry * img.naturalHeight,
-          rw * img.naturalWidth,
-          rh * img.naturalHeight,
-          0,
-          0,
-          canvas.width,
-          canvas.height
-        );
-      }
+      draw();
       raf = requestAnimationFrame(tick);
     };
+
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [current]);
+  }, [current, fps, loop]);
 
   return (
     <canvas

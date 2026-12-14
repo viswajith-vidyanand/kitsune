@@ -8,7 +8,7 @@
  */
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { ENGINE_HOME } from "./paths.js";
 
 export interface Provider {
   id: string;
@@ -35,8 +35,6 @@ export interface EngineConfig {
   apiKey?: string;
 }
 
-const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
 export function loadConfig(env = process.env): EngineConfig {
   return {
     port: Number(env.LEARNSMITH_ENGINE_PORT ?? 8781),
@@ -48,7 +46,7 @@ export function loadConfig(env = process.env): EngineConfig {
   };
 }
 
-const REGISTRY_PATH = path.join(APP_DIR, ".kitsune", "providers.json");
+const REGISTRY_PATH = path.join(ENGINE_HOME, "providers.json");
 
 const DEFAULT_REGISTRY: ProviderRegistry = {
   providers: [

@@ -1,7 +1,7 @@
 /**
- * Kitsune shell — ported 1:1 from the owner's library_home mockup
- * (design/stitch_character_sprite_animation_frames/library_home/code.html):
- * custom 40px titlebar, 224px rail, Material Symbols icons, token classes.
+ * Kitsune shell — ported 1:1 from the owner's prototype:
+ * custom 40px draggable titlebar with pulsing status dot, theme toggle,
+ * window controls, 224px side rail with Study Streak mini card.
  */
 export function TitleBar({
   status,
@@ -41,29 +41,33 @@ export function TitleBar({
             <circle cx="16" cy="20" r="1.4" fill="currentColor" />
           </svg>
         </span>
-        <span className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Kitsune</span>
-        {!progress && (
-          <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Study Harness
-          </span>
-        )}
-        {progress && (
-          <span className="font-mono text-mono-sm px-gutter-md py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-            {progress}
-          </span>
-        )}
+        <span className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Kitsune</span>
+        <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          {progress ?? "Study Harness"}
+        </span>
+      </div>
+
+      {/* Engine / Model Status Chip */}
+      <div className="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <span
+          data-component-id="badge-dot"
+          data-component-type="badge"
+          data-component-variant="dot"
+          role="status"
+          aria-label="Engine status"
+          className="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary"
+        />
+        <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">{status}</span>
       </div>
 
       <div className="flex items-center gap-gutter-sm">
-        <div className="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant">
-          <span className="inline-block w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true" />
-          <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">{status}</span>
-        </div>
         {onToggleTheme && (
           <button
+            id="themeToggleBtn"
+            type="button"
             onClick={onToggleTheme}
-            aria-label="Toggle theme"
-            className="w-8 h-8 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center transition-transform active:scale-95"
+            aria-label="Toggle light or dark room theme"
+            className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high active:scale-95"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               {isDark ? "light_mode" : "dark_mode"}
@@ -72,13 +76,28 @@ export function TitleBar({
         )}
         {onWindow && (
           <div className="flex items-center gap-gutter-xs pl-gutter-xs border-l border-light-outline-variant dark:border-dark-outline-variant">
-            <button onClick={() => onWindow("minimize")} aria-label="Minimize window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <button
+              type="button"
+              onClick={() => onWindow("minimize")}
+              aria-label="Minimize window"
+              className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change"
+            >
               <span className="material-symbols-outlined text-label-lg" aria-hidden="true">remove</span>
             </button>
-            <button onClick={() => onWindow("maximize")} aria-label="Maximize window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <button
+              type="button"
+              onClick={() => onWindow("maximize")}
+              aria-label="Maximize window"
+              className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change"
+            >
               <span className="material-symbols-outlined text-label-lg" aria-hidden="true">crop_square</span>
             </button>
-            <button onClick={() => onWindow("close")} aria-label="Close window" className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors duration-state-change">
+            <button
+              type="button"
+              onClick={() => onWindow("close")}
+              aria-label="Close window"
+              className="w-7 h-7 rounded-sm inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container hover:text-light-error dark:hover:text-dark-error transition-colors duration-state-change"
+            >
               <span className="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
             </button>
           </div>
@@ -93,51 +112,83 @@ const RAIL_ITEMS = [
   { id: "intake", label: "New", icon: "add_box" },
   { id: "now", label: "Now", icon: "bolt" },
   { id: "tutor", label: "Tutor", icon: "forum" },
-  { id: "settings", label: "Settings", icon: "settings" }
+  { id: "settings", label: "Settings", icon: "tune" }
 ] as const;
 
 export function AppRail({
   active,
   onNavigate,
-  badge = 0
+  badge = 0,
+  streakDays = 0,
+  scenesCleared = 0
 }: {
   active: string;
   onNavigate: (v: string) => void;
   badge?: number;
+  streakDays?: number;
+  scenesCleared?: number;
 }) {
   return (
     <aside className="rail w-56 shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg">
       <nav aria-label="Main navigation" className="flex flex-col gap-gutter-xs">
-        {RAIL_ITEMS.map((it) => (
-          <button
-            key={it.id}
-            onClick={() => onNavigate(it.id)}
-            className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded transition-colors duration-state-change ${
-              active === it.id
-                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
-                : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface"
-            }`}
-          >
-            <span
-              className="material-symbols-outlined text-title-lg"
-              style={active === it.id ? { fontVariationSettings: "'FILL' 1" } : undefined}
-              aria-hidden="true"
+        {RAIL_ITEMS.map((it) => {
+          const isActive = active === it.id;
+          return (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => onNavigate(it.id)}
+              className={`flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded transition-colors duration-state-change ${
+                isActive
+                  ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+                  : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface"
+              }`}
             >
-              {it.icon}
-            </span>
-            <span className="font-label text-label-lg">{it.label}</span>
-            {badge > 0 && it.id === "now" && (
-              <span className="ml-auto inline-flex items-center justify-center h-5 min-w-5 px-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm">
-                {badge}
+              <span className="flex items-center gap-gutter-sm">
+                <span
+                  className="material-symbols-outlined text-title-lg"
+                  style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                  aria-hidden="true"
+                >
+                  {it.icon}
+                </span>
+                <span className="rail-label font-label text-label-lg">{it.label}</span>
               </span>
-            )}
-          </button>
-        ))}
+              {badge > 0 && it.id === "now" && (
+                <span
+                  data-component-id="badge-numeric"
+                  className={`inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full tabular-nums ${
+                    isActive
+                      ? "bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-primary dark:text-dark-primary"
+                      : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                  }`}
+                >
+                  <span className="font-label text-label-sm">{badge}</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
-      <div className="flex flex-col gap-gutter-xs">
-        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md">
-          local-first · no cloud
-        </span>
+
+      {/* Study Streak Mini Card */}
+      <div className="streak-card p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
+        <div className="flex items-center justify-between">
+          <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Study Streak</span>
+          <span
+            className="material-symbols-outlined text-title-lg text-light-tertiary dark:text-dark-tertiary"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+            aria-hidden="true"
+          >
+            local_fire_department
+          </span>
+        </div>
+        <p className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          {streakDays} {streakDays === 1 ? "Day" : "Days"}
+        </p>
+        <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          {scenesCleared} {scenesCleared === 1 ? "scene" : "scenes"} cleared
+        </p>
       </div>
     </aside>
   );

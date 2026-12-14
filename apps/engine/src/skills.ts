@@ -6,7 +6,7 @@
 
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { SKILLS_DIR } from "./paths.js";
 
 export interface Skill {
   id: string;
@@ -15,8 +15,6 @@ export interface Skill {
   body: string;
   file: string;
 }
-
-const SKILLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../skills");
 
 export class SkillError extends Error {}
 

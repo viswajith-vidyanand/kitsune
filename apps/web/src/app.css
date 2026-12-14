@@ -16,6 +16,10 @@ body,
   margin: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 /* App shell (Kitsune design: 40px titlebar over a 224px rail + content) */
 .app-grid {
   display: grid;
@@ -37,10 +41,12 @@ body,
 .content {
   grid-area: content;
   overflow: auto;
-  background: var(--color-light-background);
+  background-color: #fff8f6;
+  color: #251914;
 }
-.dark .content {
-  background: var(--color-dark-background);
+html.dark .content {
+  background-color: #1c110c;
+  color: #f5ded6;
 }
 
 /* setup arc: centered, no rail */
@@ -55,7 +61,7 @@ body,
   flex-direction: column;
 }
 
-/* immersive player: no rail (their the_player_classroom mockup) */
+/* immersive player: no rail */
 .app-grid-immersive {
   grid-template-columns: 1fr;
   grid-template-areas:
@@ -63,7 +69,7 @@ body,
     "content";
 }
 
-/* rail collapse on narrow windows (their design: collapsible) */
+/* rail collapse on narrow windows */
 @media (max-width: 1100px) {
   .app-grid {
     grid-template-columns: 64px 1fr;
@@ -71,8 +77,8 @@ body,
   .rail {
     width: 64px !important;
   }
-  .rail .font-label,
-  .rail .font-mono {
+  .rail .rail-label,
+  .rail .streak-card {
     display: none;
   }
 }
@@ -81,7 +87,7 @@ body {
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 21px;
-  overflow: hidden; /* app shell, not a page */
+  overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -94,7 +100,182 @@ body {
   color: var(--color-dark-on-primary);
 }
 
-/* pixel-fox canvases from the owner's sprite rigs */
-.pixel-fox {
+/* Scrollbar polish from owner's prototype */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 113, 104, 0.4);
+  border-radius: 9px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Interactive lift & press physics from owner's kx-css */
+button,
+a,
+.classroom-card {
+  transition:
+    translate 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.16s ease,
+    transform 0.16s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.25s ease,
+    opacity 0.2s ease;
+}
+
+button:not(:disabled):hover,
+a[href]:hover {
+  translate: 0 -1px;
+}
+
+button:not(:disabled):active {
+  scale: 0.96;
+}
+
+.classroom-card:hover {
+  translate: 0 -4px;
+  box-shadow: 0 14px 30px -12px rgba(162, 57, 0, 0.35);
+}
+.dark .classroom-card:hover {
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Fox sprite & animations */
+canvas.pixel-fox {
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: kxBob 3.2s ease-in-out infinite;
+}
+
+[data-component-id="badge-dot"] {
+  animation: kxPulse 2.2s ease-out infinite;
+}
+
+/* Smooth theme crossfade */
+html.kx-theme *,
+html.kx-theme *::before,
+html.kx-theme *::after {
+  transition:
+    background-color 0.45s ease,
+    color 0.45s ease,
+    border-color 0.45s ease,
+    fill 0.45s ease,
+    stroke 0.45s ease !important;
+}
+
+/* Reusable motion classes from owner's screens */
+@keyframes kxBob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+
+@keyframes kxPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(100, 143, 123, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgba(100, 143, 123, 0);
+  }
+}
+
+@keyframes slideToast {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.toast-enter {
+  animation: slideToast 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes paperIn {
+  from {
+    opacity: 0;
+    transform: translateX(22px) rotate(0.6deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+}
+.paper-slide-enter {
+  animation: paperIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes stampPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.35) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+.stamp-enter {
+  animation: stampPop 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.panel-enter {
+  animation: panelIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Secondary / utility chip used by error boundary & inline actions */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-family: var(--font-label);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--color-light-surface-container-low);
+  color: var(--color-light-on-surface);
+  border: 1px solid var(--color-light-outline-variant);
+}
+.dark .chip {
+  background: var(--color-dark-surface-container);
+  color: var(--color-dark-on-surface);
+  border-color: var(--color-dark-outline-variant);
+}
+.chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  canvas.pixel-fox,
+  [data-component-id="badge-dot"] {
+    animation: none;
+  }
 }

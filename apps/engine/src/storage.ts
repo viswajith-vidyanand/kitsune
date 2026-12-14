@@ -10,12 +10,7 @@
 import Database from "better-sqlite3";
 import { readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const MIGRATIONS_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../desktop/src-tauri/migrations"
-);
+import { MIGRATIONS_DIR } from "./paths.js";
 
 /** Ordered migration files â€” forward-only, single-sourced with the Rust core. */
 export const MIGRATIONS: { version: number; file: string }[] = [

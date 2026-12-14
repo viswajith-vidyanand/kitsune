@@ -13,8 +13,8 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { EngineConfig } from "../config.js";
+import { ENGINE_HOME } from "../paths.js";
 
 export interface ProbeResult {
   model: string;
@@ -30,8 +30,7 @@ const PROBE_PROMPT = [
 ].join(" ");
 
 const PROBE_TOKENS = 192;
-const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CACHE = path.join(APP_DIR, ".kitsune");
+const CACHE = ENGINE_HOME;
 
 async function readCache(key: string): Promise<ProbeResult | null> {
   try {

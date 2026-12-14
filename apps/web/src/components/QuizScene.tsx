@@ -1,179 +1,211 @@
 /**
- * QuizScene — ported from the owner's design-v2 "Quiz Scene": sequential path
- * with "Quiz Unlocked", Question N of M chip, quiz progress bar, the quiz
- * board with option rows, and the fox stage on the right (220px).
+ * QuizScene — ported 1:1 from the owner's quiz & player step-3 mockups:
+ * Quiz Progress bar, question prompt, option rows (or short-answer textarea),
+ * spring-pop Verdict Stamp, collapsible explanation box, and Score footer.
  */
-import { TeacherSprite, eventToState } from "./TeacherSprite";
-import { useTeacherEvents } from "../hooks";
+import { useEffect } from "react";
+import type { FoxState } from "./TeacherSprite";
 
 export interface QuizQuestion {
   type: string;
   question: string;
-  options?: string[];
+  options?: (string | { value?: string; label?: string })[];
   answer: string;
   analysis?: string;
 }
 
-interface PathStep { label: string; state: "done" | "active" | "todo" | "locked" }
-
 export function QuizScene({
   sceneId,
-  title,
   eyebrow,
   question,
   questionIndex,
   questionTotal,
-  path,
+  score,
   answer,
   setAnswer,
   verdict,
   onGrade,
-  onNext
+  onNext,
+  onMood
 }: {
   sceneId: string;
-  title: string;
+  title?: string;
   eyebrow?: string;
   question: QuizQuestion;
   questionIndex: number;
   questionTotal: number;
-  path: PathStep[];
+  score: number;
   answer: string;
   setAnswer: (s: string) => void;
   verdict: { correct: boolean; review: boolean; explanation: string } | null;
   onGrade: () => void;
   onNext: () => void;
+  onMood?: (mood: FoxState, line?: string) => void;
 }) {
-  const teacher = useTeacherEvents();
-  const teacherState = eventToState(teacher);
-  const opts = (question.options ?? []).map((o, i) => ({ letter: String.fromCharCode(65 + i), label: o }));
+  const opts = (question.options ?? []).map((o, i) =>
+    typeof o === "string"
+      ? { letter: String.fromCharCode(65 + i), label: o }
+      : {
+          letter: o.value || String.fromCharCode(65 + i),
+          label: o.label ?? String(o.value ?? "")
+        }
+  );
   const pct = questionTotal ? ((questionIndex + (verdict ? 1 : 0)) / questionTotal) * 100 : 0;
+  const left = Math.max(questionTotal - questionIndex - 1, 0);
+
+  useEffect(() => {
+    if (!verdict || !onMood) return;
+    if (verdict.correct) {
+      onMood("celebrating", "“Nailed it! Spot-on intuition.”");
+    } else {
+      onMood("sad", "“Close! Let’s check the explanation together.”");
+    }
+  }, [verdict, onMood]);
 
   return (
-    <main className="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
-      {/* sequential path */}
-      <nav aria-label="Module sequence" className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex flex-wrap items-center gap-gutter-xs">
-          {path.map((s, i) => (
-            <div key={s.label} className="flex items-center gap-gutter-xs">
-              {i > 0 && (
-                <span className="material-symbols-outlined text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
-                  chevron_right
-                </span>
-              )}
-              <span
-                className="font-label text-label-sm inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full"
-                style={{
-                  background: s.state === "done" ? "var(--color-light-secondary-container)" : s.state === "active" ? "var(--color-fox)" : "var(--color-light-surface-container)",
-                  color: s.state === "done" ? "var(--color-light-on-secondary-container)" : s.state === "active" ? "#fff" : "var(--color-light-on-surface-variant)",
-                  opacity: s.state === "locked" ? 0.6 : 1
-                }}
-              >
-                <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
-                  {s.state === "done" ? "check_circle" : s.state === "active" ? "quiz" : "lock"}
-                </span>
-                {s.label}
-              </span>
-            </div>
-          ))}
-        </div>
-        <span className="font-mono text-mono-sm px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container tabular-nums">
-          Question {questionIndex + 1} of {questionTotal}
-        </span>
-      </nav>
-
-      {/* quiz progress */}
-      <div className="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+    <div className="flex flex-col gap-gutter-md paper-slide-enter" data-scene-id={sceneId}>
+      {/* Quiz Progress Bar */}
+      <div className="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
         <div className="flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-sm">Quiz Progress</span>
+          <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Quiz Progress</span>
           <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">
-            {questionIndex + 1} of {questionTotal} · {Math.max(questionTotal - questionIndex - 1, 0)} questions left
+            {questionIndex + 1} of {questionTotal} · {left > 0 ? `${left} left` : "Last question!"}
           </span>
         </div>
         <div className="h-2.5 w-full rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-          <div className="h-full rounded-full transition-all duration-slide-enter" style={{ width: `${pct}%`, background: "var(--color-fox)" }} />
+          <div
+            className="h-full rounded-full bg-light-primary dark:bg-dark-primary transition-all duration-slide-enter"
+            style={{ width: `${Math.max(pct, 12)}%` }}
+          />
         </div>
       </div>
 
-      {/* quiz board + fox */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-gutter-lg items-start">
-        <section aria-label="Quiz question" className="rounded-xl bg-light-surface container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+      {/* Quiz Board */}
+      <article
+        aria-label="Quiz question"
+        className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
+      >
+        <div className="flex items-start justify-between gap-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-md">
           <div>
-            <span className="font-label text-label-sm text-light-primary dark:text-primary">{eyebrow ?? title ?? "Check for understanding"}</span>
-            <h1 className="font-headline text-headline-md mt-gutter-xs">{question.question}</h1>
+            <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">
+              {eyebrow ?? "End-of-Module Check"}
+            </span>
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-gutter-xs">
+              {question.question}
+            </h2>
           </div>
 
-          <div className="flex flex-col gap-gutter-sm">
+          {verdict && (
+            <span
+              className={`stamp-enter shrink-0 px-gutter-md py-gutter-xs rounded-full font-title text-title-lg ${
+                verdict.correct
+                  ? "bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container"
+                  : "bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container"
+              }`}
+            >
+              {verdict.correct ? "Correct!" : verdict.review ? "Review This" : "Not Quite"}
+            </span>
+          )}
+        </div>
+
+        {/* Options or Short-answer textarea */}
+        {opts.length > 0 ? (
+          <div className="grid grid-cols-1 gap-gutter-sm">
             {opts.map((o) => {
               const picked = answer === o.letter;
-              const show = verdict && picked;
+              const gradedPicked = verdict && picked;
               return (
                 <button
                   key={o.letter}
+                  type="button"
+                  disabled={!!verdict}
                   onClick={() => setAnswer(o.letter)}
-                  className="quiz-opt text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-lg transition-all duration-state-change active:scale-95"
-                  style={{
-                    borderColor: picked ? "var(--color-fox)" : undefined,
-                    background: show ? (verdict.correct ? "var(--color-light-secondary-container)" : "var(--color-light-error-container)") : undefined,
-                    cursor: "pointer",
-                    color: "inherit"
-                  }}
+                  className={`quiz-opt text-left p-gutter-md rounded-md border font-body text-body-lg transition-all duration-state-change flex items-center justify-between ${
+                    gradedPicked
+                      ? verdict.correct
+                        ? "bg-light-secondary-container dark:bg-dark-secondary-container border-light-secondary dark:border-dark-secondary text-light-on-secondary-container dark:text-dark-on-secondary-container"
+                        : "bg-light-error-container dark:bg-dark-error-container border-light-error dark:border-dark-error text-light-on-error-container dark:text-dark-on-error-container"
+                      : picked
+                        ? "bg-light-surface-container dark:bg-dark-surface-container-high border-light-primary dark:border-dark-primary text-light-on-surface dark:text-dark-on-surface"
+                        : "bg-light-surface-container-low dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary"
+                  }`}
                 >
-                  {o.letter}. {o.label}
-                  {show && <span className="ml-2">{verdict.correct ? "✓" : "✗"}</span>}
+                  <span>
+                    {o.letter}. {o.label}
+                  </span>
+                  {gradedPicked && (
+                    <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                      {verdict.correct ? "check_circle" : "cancel"}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
+        ) : (
+          <textarea
+            rows={3}
+            disabled={!!verdict}
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="Type your answer…"
+            className="w-full p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+          />
+        )}
+
+        {/* Verdict Explanation */}
+        {verdict && (
+          <div
+            className={`panel-enter p-gutter-md rounded-md border flex flex-col gap-gutter-xs ${
+              verdict.correct
+                ? "bg-light-secondary-container dark:bg-dark-secondary-container border-light-secondary dark:border-dark-secondary text-light-on-secondary-container dark:text-dark-on-secondary-container"
+                : "bg-light-error-container dark:bg-dark-error-container border-light-error dark:border-dark-error text-light-on-error-container dark:text-dark-on-error-container"
+            }`}
+          >
+            <p className="font-label text-label-lg">
+              {verdict.correct
+                ? "Nice!"
+                : `Expected answer: ${question.answer || "(review in notes)"}`}
+            </p>
+            {verdict.explanation && (
+              <p className="font-body text-body-md">
+                <strong>Explanation:</strong> {verdict.explanation}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Score + Check/Next Footer */}
+        <div className="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            Score: {score} / {questionTotal}
+          </span>
 
           {!verdict ? (
             <button
-              className="self-start inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change ease-state-change active:scale-95 disabled:opacity-60"
+              type="button"
+              disabled={!answer.trim()}
               onClick={onGrade}
-              disabled={!answer}
+              className="px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95 disabled:opacity-50"
             >
-              <span className="font-label text-label-lg">Submit answer</span>
+              <span className="font-label text-label-lg">Check Answer</span>
             </button>
           ) : (
-            <div
-              className="rounded p-gutter-lg"
-              style={{
-                background: verdict.correct ? "var(--color-light-secondary-container)" : "var(--color-light-error-container)",
-                color: verdict.correct ? "var(--color-light-on-secondary-container)" : "var(--color-light-on-error-container)"
-              }}
-            >
-              <p className="font-headline text-headline-md">
-                {verdict.correct ? "Correct!" : verdict.review ? "Let's look at this one again" : "Not quite"}
-              </p>
-              {verdict.explanation && <p className="mt-1 font-body text-body-md">{verdict.explanation}</p>}
-              <button className="mt-2 chip" onClick={onNext}>
-                Next question →
-              </button>
-            </div>
-          )}
-          <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{sceneId}</p>
-
-          {/* score + next */}
-          <div className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
-            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              Score: {verdict?.correct ? 1 : 0} / {questionTotal}
-            </span>
             <button
+              type="button"
               onClick={onNext}
               className="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
             >
-              <span className="font-label text-label-lg">Next Question</span>
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+              <span className="font-label text-label-lg">
+                {questionIndex < questionTotal - 1 ? "Next Question" : "Finish Quiz"}
+              </span>
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                arrow_forward
+              </span>
             </button>
-          </div>
-        </section>
-
-        <aside className="flex flex-col items-center gap-gutter-xs p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
-          <TeacherSprite state={teacherState} size={144} className="w-32 h-32" />
-          <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center shadow-sm">
-            <p className="font-label text-label-sm">{teacher?.text ?? "Take your time."}</p>
-          </div>
-        </aside>
-      </div>
-    </main>
+          )}
+        </div>
+      </article>
+    </div>
   );
 }

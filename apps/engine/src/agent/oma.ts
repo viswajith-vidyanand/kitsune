@@ -8,11 +8,11 @@
  */
 import { OpenMultiAgent } from "@open-multi-agent/core";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { EngineConfig, ProviderRegistry } from "../config.js";
 import { providerConfig } from "../config.js";
+import { ENGINE_HOME } from "../paths.js";
 
-const CHECKPOINT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".kitsune", "checkpoints");
+const CHECKPOINT_DIR = path.resolve(ENGINE_HOME, "checkpoints");
 
 export interface OmaOptions {
   maxTurnsPerAgent?: number; // OMA default 10

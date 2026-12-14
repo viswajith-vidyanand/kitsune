@@ -1,124 +1,241 @@
 /**
- * SessionRecap — ported from the owner's design-v2 "Session Recap": the
- * celebration header (fox + bubble, streak card), the 2-question exit ticket
- * with progress, and the what-landed / to-review columns.
+ * SessionRecap — ported 1:1 from the owner's recap mockup:
+ * Celebration Header (Fox + Streak Badge Card) → 2-Column Grid:
+ * Left: 2-Question Exit Ticket derived from lesson content with verdict tinting & fox reaction
+ * Right: What Landed chips, What to Review card, and Up Next / Continue CTA card.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { engine } from "../api/engine";
-import { useAsync, useTeacherEvents } from "../hooks";
-import { TeacherSprite, eventToState } from "../components/TeacherSprite";
+import { useAsync } from "../hooks";
+import { gradeQuestion } from "../lib/format";
+import type { QuizQuestion } from "../components/QuizScene";
+import { TeacherSprite, TypewriterText, type FoxState } from "../components/TeacherSprite";
 
-export function SessionRecap({ lessonId, onContinue }: { lessonId: string; onContinue: () => void }) {
-  const teacher = useTeacherEvents();
-  const teacherState = eventToState(teacher);
+export function SessionRecap({
+  lessonId,
+  streakDays = 1,
+  onContinue
+}: {
+  lessonId: string;
+  streakDays?: number;
+  onContinue: () => void;
+}) {
   const { data } = useAsync(() => engine.lesson(lessonId), [lessonId]);
-  const [exitAnswers, setExitAnswers] = useState<Record<number, boolean>>({});
+  const [picked, setPicked] = useState<Record<number, { opt: string; ok: boolean }>>({});
+  const [foxMood, setFoxMood] = useState<FoxState>("congratulating");
+  const [foxLine, setFoxLine] = useState("“Two quick exit questions!”");
 
   const scenes = (data?.dsl?.modules ?? []).flatMap((m) => m.scenes ?? []);
-  const completed = data?.progress.filter((p) => p.completed) ?? [];
-  const exitTotal = 2;
-  const exitDone = Object.keys(exitAnswers).length;
+  const completedIds = new Set((data?.progress ?? []).filter((p) => p.completed).map((p) => p.sceneId));
+  const completedScenes = scenes.filter((s) => completedIds.has(s.id));
+  const toReview = scenes.filter((s) => !completedIds.has(s.id));
 
-  const exitQuestions = [
-    { q: "1. Why does randomizing election timeouts matter?", opts: ["Prevents repeated split votes", "Compresses log entries"] },
-    { q: "2. How many votes wins in a 5-node cluster?", opts: ["3", "5"] }
-  ];
+  const exitQuestions = useMemo(() => {
+    const qs: QuizQuestion[] = [];
+    for (const sc of scenes) {
+      if (sc.type === "quiz") {
+        const list = ((sc.content as { questions?: QuizQuestion[] } | undefined)?.questions ?? []) as QuizQuestion[];
+        for (const q of list) {
+          if (q.options?.length && qs.length < 2) qs.push(q);
+        }
+      }
+    }
+    if (qs.length > 0) return qs.slice(0, 2);
+    return [
+      {
+        type: "single",
+        question: `1. What was the main goal of "${data?.title ?? "this classroom"}"?`,
+        options: ["Building intuition & checking understanding step by step", "Memorizing random facts without practice"],
+        answer: "A"
+      },
+      {
+        type: "single",
+        question: "2. What should you revisit next session?",
+        options: ["Skip everything and never review", "Revisit any flagged weak spots for spaced recall"],
+        answer: "B"
+      }
+    ] as QuizQuestion[];
+  }, [scenes, data?.title]);
+
+  const exitTotal = exitQuestions.length;
+  const exitDone = Object.keys(picked).length;
+  const exitCorrect = Object.values(picked).filter((v) => v.ok).length;
 
   return (
-    <main className="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
-      {/* celebration */}
-      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
+    <main className="flex-1 p-gutter-lg max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg pb-16">
+      {/* Celebration Header + Streak + Fox */}
+      <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
         <div className="flex items-center gap-gutter-lg">
           <div className="w-40 flex flex-col items-center gap-gutter-xs shrink-0">
-            <TeacherSprite state={teacherState} size={128} className="w-28 h-28" />
+            <TeacherSprite state={foxMood} loop size={128} className="w-28 h-28" />
             <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center shadow-sm">
-              <p className="font-label text-label-sm">{teacher?.text ?? "That's a wrap — nice work."}</p>
+              <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                <TypewriterText text={foxLine} speedMs={22} />
+              </p>
             </div>
           </div>
+
           <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container self-start">
-              Session Recap
+              Phase 5 · Session Recap
             </span>
-            <h1 className="font-headline text-headline-lg">{data?.title ?? "Classroom"}</h1>
+            <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+              Nice Work on {data?.title ?? "This Classroom"}!
+            </h1>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {completed.length}/{scenes.length || 1} scenes cleared
+              {completedScenes.length}/{Math.max(scenes.length, 1)} scenes cleared
             </p>
           </div>
         </div>
 
+        {/* Streak Badge Card */}
         <div className="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md">
-          <span className="material-symbols-outlined text-headline-lg text-light-tertiary dark:text-dark-tertiary" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">
+          <span
+            className="material-symbols-outlined text-headline-lg text-light-tertiary dark:text-dark-tertiary"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+            aria-hidden="true"
+          >
             local_fire_department
           </span>
           <div>
-            <p className="font-headline text-headline-md tabular-nums">1 Day Streak</p>
+            <p className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {streakDays} Day Streak
+            </p>
             <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {completed.length} scenes learned
+              {completedScenes.length} scenes · {exitDone > 0 ? `${Math.round((exitCorrect / exitDone) * 100)}% exit check` : "exit check ready"}
             </span>
           </div>
         </div>
       </section>
 
-      {/* exit ticket + recap columns */}
+      {/* 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
-        <section aria-label="Exit ticket" className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        {/* Exit Ticket */}
+        <section
+          aria-label="Exit ticket"
+          className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md"
+        >
           <div className="flex items-center justify-between">
-            <h2 className="font-title text-title-lg">2-Question Exit Ticket</h2>
-            <span className="font-mono text-mono-sm tabular-nums">{exitDone}/{exitTotal} · {Math.max(exitTotal - exitDone, 0)} left</span>
+            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              {exitTotal}-Question Exit Ticket
+            </h2>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {exitDone}/{exitTotal} · {exitTotal - exitDone > 0 ? `${exitTotal - exitDone} left` : "Complete!"}
+            </span>
           </div>
           <div className="h-2 w-full rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-            <div className="h-full rounded-full transition-all duration-slide-enter" style={{ width: `${(exitDone / exitTotal) * 100}%`, background: "var(--color-sage)" }} />
+            <div
+              className="h-full rounded-full bg-light-secondary dark:bg-dark-secondary transition-all duration-slide-enter"
+              style={{ width: `${exitTotal ? (exitDone / exitTotal) * 100 : 0}%` }}
+            />
           </div>
+
           {exitQuestions.map((eq, i) => (
-            <div key={eq.q} className="flex flex-col gap-gutter-xs">
-              <p className="font-label text-label-lg">{eq.q}</p>
-              <div className="grid grid-cols-2 gap-gutter-xs">
-                {eq.opts.map((o) => (
-                  <button
-                    key={o}
-                    onClick={() => setExitAnswers((a) => ({ ...a, [i]: true }))}
-                    className="text-left px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md"
-                    style={{ cursor: "pointer", color: "inherit" }}
-                  >
-                    {o}
-                  </button>
-                ))}
+            <div key={eq.question} className="flex flex-col gap-gutter-xs">
+              <p className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{eq.question}</p>
+              <div className="grid grid-cols-1 gap-gutter-xs">
+                {(eq.options ?? []).map((rawOpt, oi) => {
+                  const optObj =
+                    typeof rawOpt === "string"
+                      ? { value: String.fromCharCode(65 + oi), label: rawOpt }
+                      : (rawOpt as { value?: string; label?: string });
+                  const letter = optObj.value?.trim() || String.fromCharCode(65 + oi);
+                  const optLabel = optObj.label ?? optObj.value ?? String(rawOpt);
+                  const chosen = picked[i];
+                  const isThis = chosen?.opt === letter;
+                  return (
+                    <button
+                      key={`${letter}-${oi}`}
+                      type="button"
+                      onClick={() => {
+                        const ok = gradeQuestion(eq, letter).correct;
+                        setPicked((prev) => ({ ...prev, [i]: { opt: letter, ok } }));
+                        if (ok) {
+                          setFoxMood("celebrating");
+                          setFoxLine("“Spot on! Ready for the next room!”");
+                        } else {
+                          setFoxMood("disappointed");
+                          setFoxLine("“Close! Try the other option.”");
+                        }
+                      }}
+                      className={`text-left px-gutter-md py-gutter-sm rounded border font-body text-body-md transition-colors duration-state-change ${
+                        isThis
+                          ? chosen.ok
+                            ? "bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border-light-secondary dark:border-dark-secondary"
+                            : "bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border-light-error dark:border-dark-error"
+                          : "bg-light-surface-container-low dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary"
+                      }`}
+                    >
+                      {letter}. {optLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
         </section>
 
-        <div className="flex flex-col gap-gutter-lg">
-          <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
-            <h2 className="font-title text-title-lg">What landed</h2>
-            {scenes.slice(0, 5).map((s) => (
-              <div key={s.id} className="flex items-center gap-gutter-sm">
-                <span className="material-symbols-outlined text-body-md" style={{ color: "var(--color-sage)" }} aria-hidden="true">
-                  check_circle
+        {/* Right Column: What Landed + What to Review + Continue CTA */}
+        <div className="flex flex-col gap-gutter-md">
+          <section
+            aria-label="What landed"
+            className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm"
+          >
+            <div className="flex items-center gap-gutter-sm">
+              <span className="material-symbols-outlined text-title-lg text-light-secondary dark:text-dark-secondary" aria-hidden="true">
+                verified
+              </span>
+              <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">What Landed</h2>
+            </div>
+            <div className="flex flex-wrap gap-gutter-xs">
+              {(completedScenes.length > 0 ? completedScenes : scenes).slice(0, 6).map((s) => (
+                <span
+                  key={s.id}
+                  className="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container"
+                >
+                  {s.title}
                 </span>
-                <span className="font-body text-body-md">{s.title}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
 
-          <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
-            <h2 className="font-title text-title-lg">To review next time</h2>
+          <section
+            aria-label="What to review"
+            className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-tertiary dark:border-dark-tertiary p-gutter-lg flex flex-col gap-gutter-sm"
+          >
+            <div className="flex items-center gap-gutter-sm">
+              <span className="material-symbols-outlined text-title-lg text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">
+                refresh
+              </span>
+              <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">What to Review</h2>
+            </div>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Nothing queued — everything you answered landed. The teacher weaves last week's weak spots in automatically.
+              {toReview.length > 0
+                ? `${toReview.length} scene${toReview.length > 1 ? "s" : ""} remaining (${toReview[0]?.title}) — jump back in whenever you’re ready.`
+                : "Everything in this classroom landed cleanly! The fox weaves weak spots into future rooms automatically."}
             </p>
+          </section>
+
+          <section className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+            <div>
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Session Saved
+              </span>
+              <p className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Return to Your Library</p>
+            </div>
+            <button
+              type="button"
+              onClick={onContinue}
+              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
+            >
+              <span className="font-label text-label-lg">Continue</span>
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                arrow_forward
+              </span>
+            </button>
           </section>
         </div>
       </div>
-
-      <button
-        onClick={onContinue}
-        className="self-start inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change ease-state-change active:scale-95"
-      >
-        <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-          arrow_forward
-        </span>
-        <span className="font-label text-label-lg">Back to Library</span>
-      </button>
     </main>
   );
 }

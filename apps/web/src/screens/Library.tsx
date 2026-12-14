@@ -1,24 +1,60 @@
-/** Library — ported from the owner's library_home mockup, live data wired. */
+/**
+ * Library — ported 1:1 from the owner's library mockup:
+ * Continue Where You Left Off hero (with fox + typewriter bubble + progress bar),
+ * segmented pill filter tabs, classroom cards grid with hover lift & action footer,
+ * 3-step loop Empty State (plus Preview Empty State toggle), and Live Toast.
+ */
 import { useState } from "react";
 import { engine } from "../api/engine";
-import { useAsync, useTeacherEvents } from "../hooks";
-import { TeacherSprite, eventToState } from "../components/TeacherSprite";
+import { useAsync, useJob, useTeacherEvents } from "../hooks";
+import { TeacherSprite, TypewriterText, eventToState } from "../components/TeacherSprite";
 
-export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void; onNew: () => void }) {
+export function Library({
+  onPlay,
+  onNew,
+  activeJobId,
+  onOpenNow
+}: {
+  onPlay: (lessonId: string) => void;
+  onNew: () => void;
+  activeJobId?: string | null;
+  onOpenNow?: () => void;
+}) {
   const { data: lessons, loading, error } = useAsync(() => engine.lessons(), []);
+  const { job } = useJob(activeJobId ?? null);
   const teacher = useTeacherEvents();
   const teacherState = eventToState(teacher);
   const [filter, setFilter] = useState<"all" | "active" | "done">("all");
+  const [previewEmpty, setPreviewEmpty] = useState(false);
+  const [toastDismissed, setToastDismissed] = useState(false);
 
-  const rows = (lessons ?? []).filter((l) =>
-    filter === "all" ? true : filter === "active" ? l.completedScenes < l.sceneCount : l.sceneCount > 0 && l.completedScenes >= l.sceneCount
+  const allLessons = lessons ?? [];
+  const activeCount = allLessons.filter((l) => l.sceneCount === 0 || l.completedScenes < l.sceneCount).length;
+  const doneCount = allLessons.filter((l) => l.sceneCount > 0 && l.completedScenes >= l.sceneCount).length;
+
+  const rows = allLessons.filter((l) =>
+    filter === "all"
+      ? true
+      : filter === "active"
+        ? l.sceneCount === 0 || l.completedScenes < l.sceneCount
+        : l.sceneCount > 0 && l.completedScenes >= l.sceneCount
   );
 
-  const latest = rows?.[0];
-  const latestProgress = latest && latest.sceneCount > 0 ? Math.round((latest.completedScenes / latest.sceneCount) * 100) : 0;
+  const latest = allLessons[0];
+  const latestProgress =
+    latest && latest.sceneCount > 0 ? Math.round((latest.completedScenes / latest.sceneCount) * 100) : 0;
+
+  const bubbleText = teacher?.text
+    ? `“${teacher.text}”`
+    : latest
+      ? `“Pick up at Scene ${Math.min(latest.completedScenes + 1, Math.max(latest.sceneCount, 1))}!”`
+      : "“Ready when you are!”";
+
+  const showEmpty = !loading && (allLessons.length === 0 || previewEmpty);
 
   return (
     <main className="flex-1 p-gutter-lg pb-24 max-w-6xl mx-auto w-full flex flex-col gap-gutter-lg">
+      {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
           <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Your Classrooms</h1>
@@ -26,128 +62,292 @@ export function Library({ onPlay, onNew }: { onPlay: (lessonId: string) => void;
             Pick up a lesson with your fox teacher or start a new room from any material.
           </p>
         </div>
-        <button
-          onClick={onNew}
-          className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change ease-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
-        >
-          <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-            add_circle
-          </span>
-          <span className="font-label text-label-lg">New Classroom</span>
-        </button>
-      </div>
 
-      {/* filter tabs (their design-v2 library) */}
-      <div className="flex flex-wrap gap-gutter-xs" role="tablist" aria-label="Filter classrooms">
-        {(["all", "active", "done"] as const).map((f) => (
+        <div className="flex items-center gap-gutter-sm">
+          {allLessons.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPreviewEmpty((p) => !p)}
+              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container active:scale-95"
+            >
+              <span className="font-label text-label-lg">{previewEmpty ? "Show Classrooms" : "Preview Empty State"}</span>
+            </button>
+          )}
           <button
-            key={f}
-            role="tab"
-            aria-selected={filter === f}
-            onClick={() => setFilter(f)}
-            className="px-gutter-md py-gutter-xs rounded font-label text-label-sm transition-colors duration-state-change"
-            style={{
-              background: filter === f ? "var(--color-fox)" : "var(--color-light-surface-container-lowest)",
-              color: filter === f ? "#fff" : "var(--color-light-on-surface-variant)",
-              border: "1px solid var(--color-light-outline-variant)"
-            }}
+            type="button"
+            onClick={onNew}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
           >
-            {f === "all" ? "All" : f === "active" ? "In progress" : "Completed"}
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              add_circle
+            </span>
+            <span className="font-label text-label-lg">New Classroom</span>
           </button>
-        ))}
+        </div>
       </div>
 
-      {loading && <p className="font-mono text-mono-sm">loading…</p>}
-      {error && <p className="text-body-md" style={{ color: "var(--color-dark-error)" }}>{error}</p>}
+      {loading && <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Loading your classrooms…</p>}
+      {error && <p className="font-body text-body-md text-light-error dark:text-dark-error">{error}</p>}
 
-      {!loading && (!lessons || lessons.length === 0) && (
-        <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm flex flex-col items-center gap-gutter-sm text-center">
-          <TeacherSprite state={teacherState} size={144} className="w-36 h-36" />
-          <p className="font-headline text-title-lg">The room is quiet</p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-            Drop a PDF, a YouTube link, or just tell the teacher what you want to learn — Module 1 begins while the rest build.
-          </p>
-          <button onClick={onNew} className="mt-2 chip">
-            Add your first material
-          </button>
-        </section>
+      {/* Populated View */}
+      {!loading && !showEmpty && (
+        <div className="flex flex-col gap-gutter-lg">
+          {/* Continue Where You Left Off Hero */}
+          {latest && (
+            <section
+              aria-label="Continue where you left off"
+              className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm grid grid-cols-1 lg:grid-cols-[160px_1fr_auto] gap-gutter-lg items-center"
+            >
+              <div className="w-44 flex flex-col items-center gap-gutter-xs shrink-0 mx-auto lg:mx-0">
+                <TeacherSprite state={teacherState === "idle" ? "pointing" : teacherState} loop size={144} className="w-36 h-36" />
+                <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center">
+                  <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                    <TypewriterText text={bubbleText} speedMs={24} />
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-center gap-gutter-sm">
+                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm">
+                    Continue Where You Left Off
+                  </span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                    Scene {Math.min(latest.completedScenes + 1, Math.max(latest.sceneCount, 1))} of {latest.sceneCount}
+                  </span>
+                </div>
+
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{latest.title}</h2>
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose line-clamp-2">
+                  {latest.description || "“Ready when you are! Pick up right where you paused.”"}
+                </p>
+
+                {/* Progress Bar */}
+                <div className="flex items-center gap-gutter-md pt-gutter-xs">
+                  <div className="flex-1 h-2.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-light-secondary dark:bg-dark-secondary transition-all duration-slide-enter"
+                      style={{ width: `${latestProgress}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                    {latestProgress}% · {latest.completedScenes}/{latest.sceneCount} scenes
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-gutter-sm items-end">
+                <button
+                  type="button"
+                  onClick={() => onPlay(latest.id)}
+                  className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
+                >
+                  <span
+                    className="material-symbols-outlined text-title-lg"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                    aria-hidden="true"
+                  >
+                    play_arrow
+                  </span>
+                  <span className="font-label text-label-lg">{latestProgress > 0 ? "Resume Class" : "Start Class"}</span>
+                </button>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  ~{Math.max((latest.sceneCount - latest.completedScenes) * 2, 2)} min remaining
+                </span>
+              </div>
+            </section>
+          )}
+
+          {/* Filter Tabs + Grid */}
+          <div className="flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div
+                role="tablist"
+                aria-label="Filter classrooms"
+                className="inline-flex p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs"
+              >
+                {(
+                  [
+                    { id: "all", label: `All Rooms (${allLessons.length})` },
+                    { id: "active", label: `In Progress (${activeCount})` },
+                    { id: "done", label: `Completed (${doneCount})` }
+                  ] as const
+                ).map((t) => {
+                  const active = filter === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFilter(t.id)}
+                      className={`px-gutter-md py-gutter-xs rounded transition-colors duration-state-change ${
+                        active
+                          ? "bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm"
+                          : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+                      }`}
+                    >
+                      <span className="font-label text-label-lg">{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Sorted by recently studied
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
+              {rows.map((l) => {
+                const pct = l.sceneCount > 0 ? Math.round((l.completedScenes / l.sceneCount) * 100) : 0;
+                const done = l.sceneCount > 0 && l.completedScenes >= l.sceneCount;
+                return (
+                  <article
+                    key={l.id}
+                    className="classroom-card h-full rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-md hover:border-light-primary dark:hover:border-dark-primary"
+                  >
+                    <div className="flex flex-col gap-gutter-sm">
+                      <div className="flex items-center justify-between gap-gutter-sm">
+                        <span className="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm">
+                          {done ? "Completed" : l.completedScenes > 0 ? "In Progress" : "Ready"}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {l.sceneCount} scenes
+                        </span>
+                      </div>
+                      <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface line-clamp-1">
+                        {l.title}
+                      </h3>
+                      <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
+                        {l.description || "Interactive slides, video clips, and live understanding checks."}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-gutter-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {pct}% complete
+                        </span>
+                        {l.warnings > 0 ? (
+                          <span className="font-mono text-mono-sm text-light-tertiary dark:text-dark-tertiary tabular-nums">
+                            {l.warnings} note{l.warnings > 1 ? "s" : ""}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary tabular-nums">
+                            {l.completedScenes}/{l.sceneCount} done
+                          </span>
+                        )}
+                      </div>
+                      <div className="h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-light-secondary dark:bg-dark-secondary"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <footer className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                        <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {new Date(l.createdAt).toLocaleDateString()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onPlay(l.id)}
+                          className={`px-gutter-md py-gutter-xs rounded transition-transform duration-state-change active:scale-95 ${
+                            done
+                              ? "bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                              : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
+                          }`}
+                        >
+                          <span className="font-label text-label-lg">{done ? "Review" : "Continue"}</span>
+                        </button>
+                      </footer>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       )}
 
-      {latest && (
-        <section
-          aria-label="Continue where you left off"
-          className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm grid grid-cols-1 lg:grid-cols-[160px_1fr_auto] gap-gutter-lg items-center"
-        >
-          {/* TeacherSprite mounts here (owner port); the canvas is its stage */}
-          <div className="w-44 flex flex-col items-center gap-gutter-xs shrink-0">
-            <TeacherSprite state={teacherState} size={144} className="w-36 h-36" />
-            <div className="w-full px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-center">
-              <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                {teacher?.text ?? "Ready when you are."}
+      {/* Empty State (Teaches the 3-step loop) */}
+      {showEmpty && (
+        <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl text-center flex flex-col items-center gap-gutter-lg panel-enter">
+          <div className="w-32 h-32 mx-auto flex items-center justify-center">
+            <TeacherSprite state="idle" loop size={128} className="w-32 h-32" />
+          </div>
+          <div className="max-w-md mx-auto flex flex-col gap-gutter-xs">
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Your classroom is ready for its first topic
+            </h2>
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Drop a PDF, paste a YouTube link, or name a topic—your fox teacher will turn it into interactive slides and live quizzes.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md w-full max-w-2xl mx-auto text-left">
+            <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span className="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary mb-gutter-xs" aria-hidden="true">
+                upload_file
+              </span>
+              <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">1. Add Material</h3>
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Files, YouTube links, URLs, or topic search.
+              </p>
+            </div>
+            <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span className="material-symbols-outlined text-title-lg text-light-secondary dark:text-dark-secondary mb-gutter-xs" aria-hidden="true">
+                map
+              </span>
+              <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">2. Tweak Plan</h3>
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Reorder or skip modules before class starts.
+              </p>
+            </div>
+            <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span className="material-symbols-outlined text-title-lg text-light-tertiary dark:text-dark-tertiary mb-gutter-xs" aria-hidden="true">
+                quiz
+              </span>
+              <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">3. Study Live</h3>
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Interactive slides, video segments, and instant checks.
               </p>
             </div>
           </div>
-
-          <div className="flex flex-col gap-gutter-sm">
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm">
-                {latestProgress > 0 ? `${latestProgress}% through` : "Not started"}
-              </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {latest.sceneCount} scenes · {latest.completedScenes} done
-              </span>
-            </div>
-            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{latest.title}</h2>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
-              {latest.description}
-            </p>
-          </div>
-
           <button
-            onClick={() => onPlay(latest.id)}
-            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change ease-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95 justify-self-center lg:justify-self-end"
+            type="button"
+            onClick={onNew}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm transition-transform duration-state-change hover:bg-light-primary-container dark:hover:bg-dark-primary-container active:scale-95"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              play_arrow
+              add_circle
             </span>
-            <span className="font-label text-label-lg">{latestProgress > 0 ? "Continue" : "Start class"}</span>
+            <span className="font-label text-label-lg">Create First Classroom</span>
           </button>
         </section>
       )}
 
-      {rows.length > 1 && (
-        <section className="flex flex-col gap-gutter-md">
-          <h2 className="font-headline text-title-lg">All classrooms</h2>
-          <div className="grid gap-gutter-md" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-            {rows.slice(1).map((l) => (
-              <button
-                key={l.id}
-                onClick={() => onPlay(l.id)}
-                className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md shadow-sm text-left transition-transform duration-state-change ease-state-change hover:-translate-y-0.5 active:scale-95"
-              >
-                <p className="font-headline text-title-lg line-clamp-1">{l.title}</p>
-                <p className="mt-1 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
-                  {l.description}
-                </p>
-                <div className="mt-3 flex items-center gap-gutter-sm">
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {l.sceneCount} scenes
-                  </span>
-                  {l.completedScenes > 0 && (
-                    <span className="font-mono text-mono-sm" style={{ color: "var(--color-sage)" }}>
-                      {l.completedScenes}/{l.sceneCount}
-                    </span>
-                  )}
-                  {l.warnings > 0 && (
-                    <span className="font-mono text-mono-sm" style={{ color: "var(--color-honey)" }}>
-                      {l.warnings} scene issue{l.warnings > 1 ? "s" : ""}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+      {/* Live Background Toast when a job is active */}
+      {!toastDismissed && job && (
+        <div className="toast-enter fixed bottom-6 right-6 z-40 max-w-sm rounded-md bg-light-inverse-surface dark:bg-dark-surface-container-highest text-light-inverse-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm shadow-lg flex items-center gap-gutter-sm">
+          <span className="material-symbols-outlined text-title-lg text-light-inverse-primary dark:text-dark-secondary" aria-hidden="true">
+            {job.done ? "check_circle" : "bolt"}
+          </span>
+          <button type="button" onClick={onOpenNow} className="flex-1 text-left">
+            <p className="font-label text-label-lg">
+              {job.done ? "Classroom modules ready!" : `${job.modulesReady}/${job.modulesTotal} modules built while you study`}
+            </p>
+            <p className="font-body text-body-md opacity-85">{job.message}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setToastDismissed(true)}
+            aria-label="Dismiss notification"
+            className="w-7 h-7 rounded-sm inline-flex items-center justify-center hover:opacity-75 transition-opacity"
+          >
+            <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
       )}
     </main>
   );
