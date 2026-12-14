@@ -4,7 +4,7 @@ import type { EngineConfig } from "./config.js";
 import type { EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { researchTopic } from "./agent/researcher.js";
-import { planOutline, moduleManifest, type Outline } from "./agent/pipeline.js";
+import { planOutline, moduleManifest, type Outline, type PlanDepth } from "./agent/pipeline.js";
 import { cachedProbe } from "./model/probe.js";
 import { initModules } from "./agent/queue.js";
 import { collectReviewSpots, weakSpotsPrompt } from "./agent/review.js";
@@ -27,7 +27,13 @@ export async function handlePlan(
   res: ServerResponse,
   ctx: PlanContext
 ): Promise<void> {
-  const body = JSON.parse(await readBody(req)) as { requirement: string; documentIds?: string[]; jobId?: string; mode?: "planner" | "team" };
+  const body = JSON.parse(await readBody(req)) as {
+    requirement: string;
+    documentIds?: string[];
+    jobId?: string;
+    mode?: "planner" | "team";
+    depth?: PlanDepth;
+  };
   if (!body.requirement?.trim()) {
     json(res, 400, { success: false, error: "requirement is required" });
     return;
@@ -67,6 +73,8 @@ export async function handlePlan(
     docs: withText,
     skills,
     mode: body.mode,
+    depth: body.depth,
+    cfg: ctx.cfg,
     ...(weak ? { weakSpots: weak } : {})
   });
 

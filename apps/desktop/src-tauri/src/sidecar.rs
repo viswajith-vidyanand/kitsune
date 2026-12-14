@@ -71,19 +71,29 @@ impl Drop for Sidecars {
     base is not guaranteed to be the identifier dir, and a miss here means the
     teacher has no brain (measured on the real install). */
 pub fn find_model(app: &AppHandle) -> Option<PathBuf> {
+    let saved_model = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .and_then(|d| std::fs::read_to_string(d.join("engine").join("active-model.txt")).ok())
+        .map(|s| PathBuf::from(s.trim()))
+        .filter(|p| !p.as_os_str().is_empty() && p.exists());
+
     let candidates: Vec<PathBuf> = vec![
         // 1. explicit override
         std::env::var_os("KITSUNE_MODEL").map(PathBuf::from),
-        // 2. staged in the user's local app data (install-time / fetch-sidecars)
+        // 2. user-selected or downloaded model from Setup / Settings
+        saved_model,
+        // 3. staged in the user's local app data (install-time / fetch-sidecars)
         std::env::var_os("LOCALAPPDATA")
             .map(|d| PathBuf::from(d).join("dev.kitsune.app").join("models").join(MODEL_FILE)),
-        // 3. Tauri's own LocalData resolution, as a fallback
+        // 4. Tauri's own LocalData resolution, as a fallback
         app.path()
             .resolve(format!("models/{MODEL_FILE}"), BaseDirectory::LocalData)
             .ok()
             .as_deref()
             .map(plain_path),
-        // 4. dev: the repo's binaries
+        // 5. dev: the repo's binaries
         app.path()
             .resolve(
                 format!("../../apps/desktop/binaries/tools/models/{MODEL_FILE}"),
@@ -204,9 +214,14 @@ pub fn spawn_all(app: &AppHandle) {
             .app_data_dir()
             .unwrap_or_else(|_| std::env::temp_dir()));
         diag(&logs, &format!("boot: app_data = {}", app_data.display()));
+        let models_dir = std::env::var_os("LOCALAPPDATA")
+            .map(|d| PathBuf::from(d).join("dev.kitsune.app").join("models"))
+            .unwrap_or_else(|| app_data.join("models"));
         let mut cmd = Command::new(&node);
         cmd.arg(&engine)
             .env("KITSUNE_ENGINE_HOME", app_data.join("engine"))
+            .env("KITSUNE_MODELS_DIR", models_dir)
+            .env("KITSUNE_LLAMA_BIN", &llama)
             .env("KITSUNE_SKILLS_DIR", resource.join("skills"))
             .env("KITSUNE_MIGRATIONS_DIR", resource.join("migrations"))
             .env(

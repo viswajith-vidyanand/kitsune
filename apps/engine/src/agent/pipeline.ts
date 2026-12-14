@@ -13,7 +13,7 @@ import { OpenMultiAgent } from "@open-multi-agent/core";
 import type { Skill } from "../skills.js";
 import { skillSection } from "../skills.js";
 import { generateJson } from "../model/client.js";
-import { loadConfig } from "../config.js";
+import { loadConfig, type EngineConfig } from "../config.js";
 import { estimateLessonEtaSeconds } from "../model/probe.js";
 
 export const moduleSchema = z.object({
@@ -40,13 +40,75 @@ export const outlineSchema = z.object({
 export type Outline = z.infer<typeof outlineSchema>;
 export type ModulePlan = z.infer<typeof moduleSchema>;
 
-const OUTLINE_INSTRUCTION = [
-  "You are the outline-planner of Kitsune, a local teaching harness.",
-  "Output ONLY a JSON object:",
-  "{ title, description, modules: [{ id, title, summary, scenes: [{ type: 'slide'|'quiz'|'interactive'|'video', title, teaches }] }] }",
-  "Rules: 3-5 modules; 2-4 scenes per module, each scene ONE learning objective.",
-  "slide = explanation/derivation · quiz = check for understanding · interactive = simulation or game · video = watch segment."
-].join("\n");
+export type PlanDepth = "quick" | "standard" | "deep";
+
+const DEPTH_RULE: Record<PlanDepth, string> = {
+  quick: "2-3 modules; 3-4 scenes per module.",
+  standard: "3-4 modules; 4-6 scenes per module mixing explanation slides, worked examples, interactive/video segments, and a closing quiz.",
+  deep: "4-5 modules; 5-7 scenes per module with deep derivations, worked examples, video/interactive segments, and a closing mastery quiz."
+};
+
+function outlineInstruction(depth: PlanDepth): string {
+  return [
+    "You are the outline-planner of Kitsune, a local teaching harness.",
+    "Output ONLY a JSON object:",
+    "{ title, description, modules: [{ id, title, summary, scenes: [{ type: 'slide'|'quiz'|'interactive'|'video', title, teaches }] }] }",
+    `Rules: ${DEPTH_RULE[depth]} Each scene has ONE clear learning objective.`,
+    "Pattern per module: intro concept (slide) → worked example or derivation (slide) → hands-on practice/visualization (interactive or video) → mastery check (quiz).",
+    "slide = explanation/worked derivation · quiz = check for understanding · interactive = guided practice/faded step · video = walkthrough clip segment."
+  ].join("\n");
+}
+
+/** Guarantee enough varied segments per module even when a small local model under-generates. */
+export function ensureRichOutline(outline: Outline, depth: PlanDepth = "standard"): Outline {
+  const minScenes = depth === "quick" ? 3 : depth === "deep" ? 5 : 4;
+  return {
+    ...outline,
+    modules: outline.modules.map((m) => {
+      const scenes = [...m.scenes];
+      const hasWorked = scenes.some((s) => /example|derivation|worked|practice|apply/i.test(s.title));
+      const hasExplore = scenes.some((s) => s.type === "video" || s.type === "interactive");
+      const hasQuiz = scenes.some((s) => s.type === "quiz");
+
+      if (scenes.length < minScenes && !hasWorked) {
+        scenes.splice(Math.min(1, scenes.length), 0, {
+          type: "slide",
+          title: `${m.title}: Worked Example & Common Pitfalls`,
+          teaches: `Step-by-step worked example for ${m.summary || m.title} highlighting common mistakes.`
+        });
+      }
+      if (scenes.length < minScenes && !hasExplore) {
+        scenes.push({
+          type: "interactive",
+          title: `${m.title}: Guided Intuition Lab`,
+          teaches: `Predict and trace what changes step-by-step in ${m.title}.`
+        });
+      }
+      if (scenes.length < minScenes && !scenes.some((s) => s.type === "video")) {
+        scenes.push({
+          type: "video",
+          title: `${m.title}: Walkthrough Recap`,
+          teaches: `Narrated concept walkthrough with key checkpoints for ${m.title}.`
+        });
+      }
+      while (scenes.length < minScenes - 1) {
+        scenes.push({
+          type: "slide",
+          title: `${m.title}: Applied Case ${scenes.length + 1}`,
+          teaches: `Connect ${m.title} to real problem-solving scenarios.`
+        });
+      }
+      if (!hasQuiz) {
+        scenes.push({
+          type: "quiz",
+          title: `${m.title}: Mastery Check`,
+          teaches: `Test understanding and intuition on ${m.title}.`
+        });
+      }
+      return { ...m, scenes };
+    })
+  };
+}
 
 /** The run goal: requirement + material summaries + the active skills. */
 export function buildGoal(opts: {
@@ -100,15 +162,19 @@ export async function planOutline(opts: {
   docs: { name: string; text: string }[];
   skills: Skill[];
   mode?: "planner" | "team";
+  depth?: PlanDepth;
+  cfg?: EngineConfig;
   /** weak-spot paragraph from collectReviewSpots() — woven into the plan when present */
   weakSpots?: string;
 }): Promise<PlanResult> {
-  const cfg = loadConfig();
+  const cfg = opts.cfg ?? loadConfig();
+  const depth = opts.depth ?? "standard";
+  const instruction = outlineInstruction(depth);
   const goal = buildGoal(opts);
   const mode = opts.mode ?? "planner";
 
   if (mode === "team") {
-    process.env.OPENAI_API_KEY ||= "local";
+    process.env.OPENAI_API_KEY ||= cfg.apiKey ?? "local";
     process.env.OPENAI_BASE_URL ||= cfg.modelBaseUrl;
     const oma = new OpenMultiAgent({
       defaultProvider: "openai",
@@ -120,7 +186,7 @@ export async function planOutline(opts: {
       agents: [
         { name: "researcher", systemPrompt: "Find the facts in the materials that matter for this syllabus. Terse notes.", ...AGENT_BUDGETS },
         { name: "analyst", systemPrompt: "Turn the notes into an exam-weighted teaching plan: what to derive, what to drill. Terse.", ...AGENT_BUDGETS },
-        { name: "outline-planner", systemPrompt: `${OUTLINE_INSTRUCTION}${skillSection(opts.skills)}`, ...AGENT_BUDGETS }
+        { name: "outline-planner", systemPrompt: `${instruction}${skillSection(opts.skills)}`, ...AGENT_BUDGETS }
       ],
       sharedMemory: true
     });
@@ -129,20 +195,20 @@ export async function planOutline(opts: {
 
   // planner path (both modes): strict JSON, repair + one corrective retry
   try {
-    const { value } = await generateJson({ system: OUTLINE_INSTRUCTION, user: goal }, cfg);
-    const outline = outlineSchema.parse(value);
-    return { outline, scenes: outline.modules.reduce((n, m) => n + m.scenes.length, 0), source: mode };
+    const { value } = await generateJson({ system: instruction, user: goal }, cfg);
+    const parsed = ensureRichOutline(outlineSchema.parse(value), depth);
+    return { outline: parsed, scenes: parsed.modules.reduce((n, m) => n + m.scenes.length, 0), source: mode };
   } catch (err) {
     try {
       const { value } = await generateJson(
         {
-          system: `${OUTLINE_INSTRUCTION}\nYour previous answer was rejected: ${(err as Error).message.slice(0, 200)}`,
+          system: `${instruction}\nYour previous answer was rejected: ${(err as Error).message.slice(0, 200)}`,
           user: goal
         },
         cfg
       );
-      const outline = outlineSchema.parse(value);
-      return { outline, scenes: outline.modules.reduce((n, m) => n + m.scenes.length, 0), source: "repair-fallback" };
+      const parsed = ensureRichOutline(outlineSchema.parse(value), depth);
+      return { outline: parsed, scenes: parsed.modules.reduce((n, m) => n + m.scenes.length, 0), source: "repair-fallback" };
     } catch (err2) {
       throw new Error(`outline planning failed: ${(err2 as Error).message}`);
     }

@@ -88,6 +88,41 @@ export async function buildModule(
     const outline = toSceneOutline(module, spec, i);
     opts.onEvent?.({ type: "scene:start", index: i, title: spec.title });
     try {
+      if (spec.type === "video") {
+        let transcript = "";
+        let teacherComment = `Walk through ${spec.title}: ${spec.teaches}`;
+        try {
+          const reply = await aiCall(
+            "You write concise 4-sentence narrated study walkthrough scripts. Output plain sentences separated by periods.",
+            `Module: ${module.title}. Segment: ${spec.title}. Goal: ${spec.teaches}. Write 4 crisp spoken teaching sentences.`
+          );
+          if (reply?.trim()) {
+            transcript = reply.trim();
+            teacherComment = transcript.split(/(?<=[.!?])\s+/)[0] ?? teacherComment;
+          }
+        } catch {
+          transcript = `${spec.teaches}. Pay attention to the key causal mechanism here. Notice how changing the input shifts the behavior. Summarize this step before taking the check.`;
+        }
+        const scene = {
+          id: `${module.id}-scene-${i + 1}`,
+          type: "video",
+          title: spec.title,
+          content: {
+            clipTitle: spec.title,
+            startSec: i * 60,
+            durationSec: 90,
+            transcript:
+              transcript ||
+              `${spec.teaches}. Trace each step carefully in the walkthrough. Check how this links to the rest of ${module.title}.`,
+            teacherComment
+          },
+          actions: [{ type: "speech", text: teacherComment }]
+        };
+        scenes.push({ spec, index: i, scene });
+        opts.onEvent?.({ type: "scene:done", index: i, title: spec.title });
+        continue;
+      }
+
       const content = await generateSceneContent(outline, aiCall, contentOptions);
       if (!content) throw new Error("model returned no scene content");
       const actions = await generateSceneActions(outline, content, aiCall, contentOptions);

@@ -172,8 +172,56 @@ export interface SystemInfo {
   gpu: string;
   vramGb: number | null;
   ramGb: number;
+  freeRamGb?: number | null;
   cpu: string;
   cores: number;
+  freeDiskGb?: number | null;
+  platform?: string;
+}
+
+export type ModelCompatibility = "optimal" | "hybrid" | "tight" | "too-heavy";
+
+export interface DiscoveredModel {
+  id: string;
+  name: string;
+  source: "kitsune" | "ollama" | "lm-studio" | "local-file" | "running-server";
+  path?: string;
+  baseUrl?: string;
+  sizeGb: number | null;
+  compatibility: ModelCompatibility;
+  fitLabel: string;
+  active: boolean;
+}
+
+export interface RecommendedModel {
+  id: string;
+  name: string;
+  filename: string;
+  description: string;
+  url: string;
+  sizeBytes: number;
+  sizeGb: number;
+  minVramGb: number;
+  minRamGb: number;
+  recommended: boolean;
+  installed: boolean;
+  installedPath?: string;
+  compatibility: ModelCompatibility;
+  fitLabel: string;
+  enoughDisk: boolean;
+}
+
+export interface ModelDownloadState {
+  id: string;
+  filename: string;
+  state: "idle" | "downloading" | "ready" | "failed" | "cancelled";
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  speedMBps: number | null;
+  etaSeconds: number | null;
+  destPath?: string;
+  error?: string;
 }
 
 export interface ModelProbe {

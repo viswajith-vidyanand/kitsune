@@ -3,12 +3,20 @@
  * Later steps add documents (3–4), outline/scenes/jobs (6–7), tutor (11).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { hostname, cpus, totalmem } from "node:os";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { EngineConfig, Provider } from "./config.js";
-import { loadProviders, publicRegistry, saveProviders } from "./config.js";
+import { loadProviders, publicRegistry, saveProviders, setActiveChatProvider } from "./config.js";
 import { cachedProbe, measureThroughput, formatEta, estimateLessonEtaSeconds, TOKENS_PER_SCENE } from "./model/probe.js";
+import { detectSystemInfo } from "./system.js";
+import {
+  MODELS_DIR,
+  buildRecommendations,
+  cancelModelDownload,
+  discoverLocalModels,
+  getDownloadState,
+  restartLocalLlamaServer,
+  startModelDownload,
+  testProviderEndpoint
+} from "./models.js";
 import { ingestFile, supportedFormats } from "./ingest/registry.js";
 import { failed } from "./ingest/types.js";
 import { ingestMediaUrl, isMediaUrl } from "./ingest/media.js";
@@ -23,7 +31,6 @@ import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.gen
 import { GenerationRunner } from "./agent/runner.js";
 import { createLogger } from "./log.js";
 
-const execFileAsync = promisify(execFile);
 const log = createLogger("engine");
 
 function json(res: ServerResponse, code: number, body: unknown) {
@@ -38,29 +45,6 @@ export async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8").replace(/^\uFEFF/, "");
 }
 
-async function systemInfo() {
-  let gpu = "unknown";
-  let vramGb: number | null = null;
-  try {
-    const { stdout } = await execFileAsync("nvidia-smi", [
-      "--query-gpu=name,memory.total",
-      "--format=csv,noheader,nounits"
-    ]);
-    const [name, mem] = stdout.trim().split(",");
-    gpu = name?.trim() ?? "unknown";
-    vramGb = mem ? Math.round((Number(mem) / 1024) * 10) / 10 : null;
-  } catch {
-    /* no NVIDIA GPU or driver — CPU-only machine */
-  }
-  return {
-    gpu,
-    vramGb,
-    ramGb: Math.round((totalmem() / 1024 ** 3) * 10) / 10,
-    cpu: cpus()[0]?.model ?? hostname(),
-    cores: cpus().length
-  };
-}
-
 export function createEngine(
   cfg: EngineConfig,
   storage: EngineStorage = openDb(),
@@ -69,6 +53,16 @@ export function createEngine(
 ) {
   const generateCtx = (): GenerateContext => ({ cfg, storage, runner: runner! });
   return createServer(async (req, res) => {
+    // Allow packaged WebView (http://tauri.localhost / tauri://localhost) and Vite dev to reach localhost:8781 cleanly
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "content-type, authorization");
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${cfg.port}`);
     try {
       if (url.pathname === "/health") {
@@ -283,21 +277,130 @@ export function createEngine(
           modelBaseUrl: cfg.modelBaseUrl,
           modelName: cfg.modelName,
           contextLen: cfg.contextLen,
+          activeProviderId: cfg.activeProviderId ?? "local-llama",
           registry: publicRegistry(await loadProviders())
         });
         return;
       }
       if (url.pathname === "/api/providers" && req.method === "POST") {
         // D22: user adds any OpenAI-compatible provider; key never leaves this file.
-        const body = JSON.parse(await readBody(req)) as Provider;
+        const body = JSON.parse(await readBody(req)) as Provider & {
+          activate?: boolean;
+          contextLen?: number;
+        };
         const reg = await loadProviders();
-        reg.providers = [...reg.providers.filter((p) => p.id !== body.id), body];
+        const prev = reg.providers.find((p) => p.id === body.id);
+        const saved: Provider = {
+          id: body.id,
+          name: body.name,
+          baseUrl: body.baseUrl.replace(/\/+$/, ""),
+          models: body.models,
+          ...(body.apiKey ? { apiKey: body.apiKey } : prev?.apiKey ? { apiKey: prev.apiKey } : {})
+        };
+        reg.providers = [...reg.providers.filter((p) => p.id !== saved.id), saved];
         await saveProviders(reg);
+        if (body.activate) {
+          const updated = await setActiveChatProvider(cfg, {
+            providerId: saved.id,
+            modelName: saved.models[0],
+            contextLen: body.contextLen
+          });
+          json(res, 200, { ok: true, registry: publicRegistry(updated), activeModel: cfg.modelName, modelBaseUrl: cfg.modelBaseUrl });
+          return;
+        }
         json(res, 200, { ok: true, registry: publicRegistry(reg) });
         return;
       }
+      if (url.pathname === "/api/providers/test" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as { baseUrl: string; apiKey?: string; model: string };
+        if (!body.baseUrl?.trim() || !body.model?.trim()) {
+          json(res, 400, { ok: false, error: "baseUrl and model are required" });
+          return;
+        }
+        json(res, 200, await testProviderEndpoint({ baseUrl: body.baseUrl.trim(), apiKey: body.apiKey?.trim() || undefined, model: body.model.trim() }));
+        return;
+      }
       if (url.pathname === "/api/system/info") {
-        json(res, 200, await systemInfo());
+        json(res, 200, await detectSystemInfo(MODELS_DIR));
+        return;
+      }
+      if (url.pathname === "/api/models/discover" && req.method === "GET") {
+        const system = await detectSystemInfo(MODELS_DIR);
+        const models = await discoverLocalModels(system, cfg);
+        json(res, 200, { system, models, activeProviderId: cfg.activeProviderId ?? "local-llama", activeModel: cfg.modelName });
+        return;
+      }
+      if (url.pathname === "/api/models/catalog" && req.method === "GET") {
+        const system = await detectSystemInfo(MODELS_DIR);
+        const discovered = await discoverLocalModels(system, cfg);
+        const catalog = buildRecommendations(system, discovered);
+        json(res, 200, { system, catalog, download: getDownloadState(), modelsDir: MODELS_DIR });
+        return;
+      }
+      if (url.pathname === "/api/models/download" && req.method === "GET") {
+        json(res, 200, getDownloadState());
+        return;
+      }
+      if (url.pathname === "/api/models/download" && req.method === "DELETE") {
+        json(res, 200, cancelModelDownload());
+        return;
+      }
+      if (url.pathname === "/api/models/download" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as { modelId: string; contextLen?: number };
+        const system = await detectSystemInfo(MODELS_DIR);
+        const state = await startModelDownload(body.modelId, system, async (destPath, modelName) => {
+          await setActiveChatProvider(cfg, {
+            providerId: "local-llama",
+            modelName,
+            contextLen: body.contextLen ?? cfg.contextLen,
+            localModelPath: destPath
+          });
+          await restartLocalLlamaServer(destPath, body.contextLen ?? cfg.contextLen).catch((e) => {
+            log.warn("auto-start llama-server after download failed", e);
+          });
+        });
+        json(res, 202, state);
+        return;
+      }
+      if (url.pathname === "/api/models/select" && req.method === "POST") {
+        const body = JSON.parse(await readBody(req)) as {
+          source: "kitsune" | "ollama" | "lm-studio" | "local-file" | "provider";
+          modelName: string;
+          path?: string;
+          providerId?: string;
+          contextLen?: number;
+        };
+        if (body.source === "ollama") {
+          const reg = await setActiveChatProvider(cfg, {
+            providerId: "local-ollama",
+            modelName: body.modelName,
+            contextLen: body.contextLen ?? cfg.contextLen
+          });
+          json(res, 200, { ok: true, registry: publicRegistry(reg), activeModel: cfg.modelName, modelBaseUrl: cfg.modelBaseUrl });
+          return;
+        }
+        if (body.source === "provider" && body.providerId) {
+          const reg = await setActiveChatProvider(cfg, {
+            providerId: body.providerId,
+            modelName: body.modelName,
+            contextLen: body.contextLen ?? cfg.contextLen
+          });
+          json(res, 200, { ok: true, registry: publicRegistry(reg), activeModel: cfg.modelName, modelBaseUrl: cfg.modelBaseUrl });
+          return;
+        }
+        if (body.path) {
+          const ctxLen = body.contextLen ?? cfg.contextLen;
+          const reg = await setActiveChatProvider(cfg, {
+            providerId: "local-llama",
+            modelName: body.modelName,
+            contextLen: ctxLen,
+            localModelPath: body.path
+          });
+          const runtime = await restartLocalLlamaServer(body.path, ctxLen);
+          json(res, 200, { ok: true, registry: publicRegistry(reg), activeModel: cfg.modelName, modelBaseUrl: cfg.modelBaseUrl, runtime });
+          return;
+        }
+        json(res, 400, { ok: false, error: "model path or providerId required" });
         return;
       }
       if (url.pathname === "/api/model/probe") {

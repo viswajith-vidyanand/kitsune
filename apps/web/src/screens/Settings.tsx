@@ -5,9 +5,10 @@
  * and Replay Setup Tour affordance.
  */
 import { useState } from "react";
-import { ENGINE_BASE, engine } from "../api/engine";
+import { engine } from "../api/engine";
 import { useAsync } from "../hooks";
 import { formatEtaShort } from "../lib/format";
+import { ModelSetupPanel } from "../components/ModelSetupPanel";
 
 export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
   const sys = useAsync(() => engine.systemInfo().catch(() => null), []);
@@ -36,8 +37,8 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
     try {
       const r = await engine.probe();
       if (r.tokPerSec != null) setMeasuredTok(r.tokPerSec);
-    } catch {
-      setProbeErr("Local llama-server on :8080 is offline right now — start llama-server to measure live tok/s.");
+    } catch (e) {
+      setProbeErr(e instanceof Error ? e.message : "Could not reach active model server.");
     } finally {
       setProbing(false);
     }
@@ -46,21 +47,18 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
   const saveProvider = async () => {
     setSaveMsg(null);
     try {
-      const res = await fetch(`${ENGINE_BASE}/api/providers`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          id: providerDraft.id.trim() || "custom",
-          name: providerDraft.name.trim() || providerDraft.id.trim() || "Custom provider",
-          baseUrl: providerDraft.baseUrl.trim(),
-          apiKey: providerDraft.apiKey.trim() || undefined,
-          models: providerDraft.models
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        })
+      const r = await engine.saveProvider({
+        id: providerDraft.id.trim() || "custom",
+        name: providerDraft.name.trim() || providerDraft.id.trim() || "Custom provider",
+        baseUrl: providerDraft.baseUrl.trim(),
+        apiKey: providerDraft.apiKey.trim() || undefined,
+        models: providerDraft.models
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        activate: true
       });
-      setSaveMsg(res.ok ? "Provider saved locally." : `Failed (${res.status})`);
+      setSaveMsg(r.ok ? `Saved & activated ${r.activeModel ?? "provider"}.` : "Save failed");
     } catch (e) {
       setSaveMsg(e instanceof Error ? e.message : String(e));
     }
@@ -86,7 +84,10 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
         )}
       </div>
 
-      {/* Hardware Panel */}
+      {/* Hardware Scan + Model Scanner / Downloader / API Key Setup */}
+      <ModelSetupPanel />
+
+      {/* Hardware Profile Summary */}
       <section
         aria-label="Hardware profile"
         className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md grid grid-cols-1 sm:grid-cols-3 gap-gutter-md"

@@ -28,6 +28,7 @@ const SKILLS = [
 export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) => void }) {
   const [name, setName] = useState("");
   const [level, setLevel] = useState<"Beginner" | "Intermediate" | "Mastery">("Intermediate");
+  const [depth, setDepth] = useState<"quick" | "standard" | "deep">("standard");
   const [selectedSkills, setSelectedSkills] = useState<string[]>(["Socratic", "Visual-first"]);
   const [tab, setTab] = useState<(typeof SOURCE_TABS)[number]["id"]>("files");
   const [ytUrl, setYtUrl] = useState("");
@@ -117,7 +118,8 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) =>
     try {
       const planned = await engine.plan(
         effectiveRequirement,
-        docs.map((d) => d.id)
+        docs.map((d) => d.id),
+        depth
       );
       onPlanned(planned);
     } catch (e) {
@@ -204,6 +206,45 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) =>
                 );
               })}
             </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+            Lesson Length &amp; Depth
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            {[
+              { id: "quick" as const, label: "Quick · 3–4 scenes/mod" },
+              { id: "standard" as const, label: "Standard · 4–6 scenes/mod" },
+              { id: "deep" as const, label: "Deep · 5–7 scenes/mod" }
+            ].map((d) => {
+              const active = depth === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => {
+                    setDepth(d.id);
+                    setFoxMood("pointing");
+                    setFoxLine(
+                      d.id === "deep"
+                        ? "“Full derivations, worked examples, walkthroughs, and quizzes!”"
+                        : d.id === "quick"
+                          ? "“Tight sprint—core concept, lab, and exit check.”"
+                          : "“Balanced classroom with slides, worked examples, video/lab, and quizzes.”"
+                    );
+                  }}
+                  className={`px-gutter-sm py-gutter-xs rounded transition-all duration-state-change active:scale-95 ${
+                    active
+                      ? "bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm"
+                      : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                  }`}
+                >
+                  <span className="font-label text-label-sm">{d.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

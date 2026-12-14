@@ -85,7 +85,9 @@ export function buildGraph(storage: EngineStorage): KnowledgeGraph {
     engagements.set(p.sceneId, (engagements.get(p.sceneId) ?? 0) + 1);
   }
 
-  const lessons = storage.lessons.list() as { id: string; title: string }[];
+  const lessons = (storage.lessons.list() as { id: string; title: string; createdAt?: string }[])
+    .slice()
+    .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
   for (const lesson of lessons) {
     const full = storage.lessons.get(lesson.id) as
       | { dsl?: { modules?: { id: string; title: string; scenes?: { id: string; type: string; title: string }[] }[] } }

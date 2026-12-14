@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { engine } from "../api/engine";
 import { formatEtaShort } from "../lib/format";
 import { TeacherSprite, TypewriterText, type FoxState } from "../components/TeacherSprite";
+import { ModelSetupPanel } from "../components/ModelSetupPanel";
 import type { ModelProbe } from "@kitsune/core";
 
 const COLD_BEATS: {
@@ -340,31 +341,25 @@ function PickRoom({
   );
 }
 
-/* 3 — Hardware & Model Setup (with §18 hover/focus explaining fox) */
+/* 3 — Hardware & Model Setup (scan local AI models, download compatible GGUFs, or API Key) */
 function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
-  const [sys, setSys] = useState<{ gpu: string; vramGb: number | null; ramGb: number; cpu: string; cores: number } | null>(
-    null
-  );
-  const [cfg, setCfg] = useState<{ modelName: string; contextLen: number } | null>(null);
-  const [selectedModel, setSelectedModel] = useState<"primary" | "deep">("primary");
   const [ctxStep, setCtxStep] = useState<1 | 2 | 3>(2);
   const [tools, setTools] = useState({ whisper: true, pdf: true, ocr: true });
   const [explain, setExplain] = useState(
-    "“Hover or focus any option on the left and I’ll explain what it does for your machine.”"
+    "“I’m scanning your hardware and checking for existing local AI models. You can also pull a compatible GGUF or use an API key.”"
   );
   const [foxMood, setFoxMood] = useState<FoxState>("thinking");
 
   useEffect(() => {
-    engine.systemInfo().then(setSys).catch(() => setSys(null));
     engine
       .config()
       .then((c) => {
-        setCfg(c);
         setCtxStep(c.contextLen <= 8192 ? 1 : c.contextLen >= 32768 ? 3 : 2);
       })
-      .catch(() => setCfg(null));
+      .catch(() => {});
   }, []);
 
+  const contextLen = ctxStep === 1 ? 8192 : ctxStep === 3 ? 32768 : 16384;
   const ctxLabel =
     ctxStep === 1 ? "8K tokens · Fastest" : ctxStep === 3 ? "32K tokens · Max Memory" : "16K tokens · Balanced";
 
@@ -375,108 +370,25 @@ function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => v
 
   return (
     <main className="flex-1 p-gutter-xl max-w-5xl mx-auto w-full flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div>
-          <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">Engine Configuration</span>
-          <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            Hardware &amp; Model Setup
-          </h1>
-        </div>
-
-        <div className="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm">
-          <span className="material-symbols-outlined text-title-lg text-light-secondary dark:text-dark-secondary" aria-hidden="true">
-            memory
-          </span>
-          <div>
-            <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-              Detected: {sys?.gpu && sys.gpu !== "unknown" ? sys.gpu : sys?.cpu ?? "Local CPU"} · {sys?.ramGb ?? "?"} GB RAM
-            </p>
-            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {sys?.vramGb ? `${sys.vramGb} GB VRAM · GPU acceleration ready` : `${sys?.cores ?? "?"} CPU cores`}
-            </p>
-          </div>
-        </div>
+      <div>
+        <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">Engine &amp; AI Setup</span>
+        <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+          Hardware &amp; Model Setup
+        </h1>
+        <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Use an existing local model, pull a compatible model straight from HuggingFace, or connect your own API key.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-gutter-lg items-start">
         <div className="flex flex-col gap-gutter-md">
-          {/* 1. Model Picker */}
-          <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
-            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">1. Choose Teaching Model</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedModel("primary");
-                  say(
-                    `${cfg?.modelName ?? "8B Q4"} fits comfortably in local memory—fast slide generation and snappy quiz grading.`
-                  );
-                }}
-                onMouseEnter={() =>
-                  say(
-                    `${cfg?.modelName ?? "8B Q4"} fits comfortably in local memory—fast slide generation and snappy quiz grading.`
-                  )
-                }
-                onFocus={() =>
-                  say(
-                    `${cfg?.modelName ?? "8B Q4"} fits comfortably in local memory—fast slide generation and snappy quiz grading.`
-                  )
-                }
-                className={`text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-gutter-xs transition-colors ${
-                  selectedModel === "primary"
-                    ? "border-2 border-light-primary dark:border-dark-primary"
-                    : "border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                    {cfg?.modelName ?? "qwen3-8b (Q4)"}
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">Recommended</span>
-                </div>
-                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Local · zero API cost
-                </span>
-              </button>
+          <ModelSetupPanel contextLen={contextLen} onExplain={say} />
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedModel("deep");
-                  say("14B-class reasoning gives deeper math & code derivations, at slightly slower tokens/sec.");
-                }}
-                onMouseEnter={() =>
-                  say("14B-class reasoning gives deeper math & code derivations, at slightly slower tokens/sec.")
-                }
-                onFocus={() =>
-                  say("14B-class reasoning gives deeper math & code derivations, at slightly slower tokens/sec.")
-                }
-                className={`text-left p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-gutter-xs transition-colors ${
-                  selectedModel === "deep"
-                    ? "border-2 border-light-primary dark:border-dark-primary"
-                    : "border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                    Qwen-2.5-14B (Q4)
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Deep
-                  </span>
-                </div>
-                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Configure custom model in Settings
-                </span>
-              </button>
-            </div>
-          </section>
-
-          {/* 2. Context Window */}
+          {/* Context Window */}
           <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                2. Context Window (Speed vs. Memory)
+                Context Window (Speed vs. Memory)
               </h2>
               <span className="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">{ctxLabel}</span>
             </div>
@@ -511,9 +423,9 @@ function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => v
             </div>
           </section>
 
-          {/* 3. Local Tools Checklist */}
+          {/* Local Tools Checklist */}
           <section className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
-            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">3. Local Tools Checklist</h2>
+            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Local Tools Checklist</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
               {[
                 {
@@ -589,9 +501,11 @@ function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => v
 function Calibration({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
   const [result, setResult] = useState<(ModelProbe & { eta8b16k?: string }) | null>(null);
+  const [activeCfg, setActiveCfg] = useState<{ modelName: string; modelBaseUrl: string; contextLen: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    engine.config().then(setActiveCfg).catch(() => {});
     engine
       .cachedProbe()
       .then((c) => {
@@ -699,7 +613,8 @@ function Calibration({ onBack, onNext }: { onBack: () => void; onNext: () => voi
 
           <div className="flex items-center justify-between gap-gutter-sm">
             <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {result?.model ?? "Local model"} · {result?.contextLen ?? 16384} ctx
+              {result?.model ?? activeCfg?.modelName ?? "Local model"} · {result?.contextLen ?? activeCfg?.contextLen ?? 16384} ctx
+              {activeCfg?.modelBaseUrl ? ` · ${activeCfg.modelBaseUrl}` : ""}
             </span>
             <button
               type="button"

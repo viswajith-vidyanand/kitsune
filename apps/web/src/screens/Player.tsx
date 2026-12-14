@@ -330,7 +330,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
               <div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-md">
                 <div>
                   <span className="font-label text-label-sm text-light-primary dark:text-dark-primary">
-                    Step {safeIdx + 1} · Lecture Slide
+                    Step {safeIdx + 1} · {scene.type === "interactive" ? "Interactive Lab" : "Lecture Slide"}
                   </span>
                   <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
                     {scene.title}

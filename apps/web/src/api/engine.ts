@@ -3,7 +3,21 @@
  * dev proxy serves /engine â†’ 127.0.0.1:8781; in the browser the same client
  * works against LEARNSMITH_ENGINE_URL directly (BUILD.md Â§6 dev loop).
  */
-import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint, ReviewSpot, KnowledgeGraph } from "@kitsune/core";
+import type {
+  DiscoveredModel,
+  DocumentRecord,
+  JobSnapshot,
+  KnowledgeGraph,
+  LessonDetail,
+  LessonSummary,
+  ModelDownloadState,
+  ModelProbe,
+  RecommendedModel,
+  ReviewSpot,
+  SettingHint,
+  SystemInfo,
+  TeacherEvent
+} from "@kitsune/core";
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
@@ -37,8 +51,20 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export interface Health { success: boolean; status: string; version: string; step: number }
 export interface Format { id: string; label: string; extensions: string[] }
 export interface Provider { id: string; name: string; baseUrl: string; hasKey: boolean; models: string[] }
-export interface Registry { providers: Provider[]; slots: { chat?: string; embeddings?: string } }
-export interface Config { modelBaseUrl: string; modelName: string; contextLen: number; registry: Registry }
+export interface Registry {
+  providers: Provider[];
+  slots: { chat?: string; embeddings?: string };
+  activeModel?: string;
+  activeLocalModelPath?: string;
+  contextLen?: number;
+}
+export interface Config {
+  modelBaseUrl: string;
+  modelName: string;
+  contextLen: number;
+  activeProviderId?: string;
+  registry: Registry;
+}
 export interface Skill { id: string; name: string; description: string }
 export interface PlanManifestEntry { index: number; id: string; title: string; summary: string; scenes: number; etaSeconds: number }
 
@@ -61,6 +87,51 @@ export const engine = {
   formats: () => req<{ formats: Format[] }>("/api/formats").then((r) => r.formats),
   skills: () => req<{ skills: Skill[]; errors: string[] }>("/api/skills"),
   providers: () => req<Registry>("/api/providers", { method: "POST", body: "{}" }).catch(() => engine.config().then((c) => c.registry)),
+  saveProvider: (body: {
+    id: string;
+    name: string;
+    baseUrl: string;
+    apiKey?: string;
+    models: string[];
+    activate?: boolean;
+    contextLen?: number;
+  }) =>
+    req<{ ok: boolean; registry: Registry; activeModel?: string; modelBaseUrl?: string }>("/api/providers", {
+      method: "POST",
+      body: JSON.stringify(body)
+    }),
+  testProvider: (body: { baseUrl: string; apiKey?: string; model: string }) =>
+    req<{ ok: boolean; latencyMs: number; error?: string }>("/api/providers/test", {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(25_000)
+    }),
+  discoverModels: () =>
+    req<{ system: SystemInfo; models: DiscoveredModel[]; activeProviderId: string; activeModel: string }>(
+      "/api/models/discover"
+    ),
+  modelCatalog: () =>
+    req<{ system: SystemInfo; catalog: RecommendedModel[]; download: ModelDownloadState; modelsDir: string }>(
+      "/api/models/catalog"
+    ),
+  startModelDownload: (modelId: string, contextLen?: number) =>
+    req<ModelDownloadState>("/api/models/download", {
+      method: "POST",
+      body: JSON.stringify({ modelId, contextLen })
+    }),
+  downloadStatus: () => req<ModelDownloadState>("/api/models/download"),
+  cancelModelDownload: () => req<ModelDownloadState>("/api/models/download", { method: "DELETE" }),
+  selectModel: (body: {
+    source: "kitsune" | "ollama" | "lm-studio" | "local-file" | "provider";
+    modelName: string;
+    path?: string;
+    providerId?: string;
+    contextLen?: number;
+  }) =>
+    req<{ ok: boolean; activeModel: string; modelBaseUrl: string; runtime?: { started: boolean; message: string } }>(
+      "/api/models/select",
+      { method: "POST", body: JSON.stringify(body) }
+    ),
 
   documents: () => req<{ documents: DocumentRecord[] }>("/api/documents").then((r) => r.documents),
   uploadDocument: (filename: string, mime: string, bytesBase64: string, sourceUrl?: string) =>
@@ -71,10 +142,10 @@ export const engine = {
   deleteDocument: (id: string) => req<{ deleted: boolean }>(`/api/documents/${id}`, { method: "DELETE" }),
   ingestLink: (url: string) => req<DocumentRecord>("/api/ingest/link", { method: "POST", body: JSON.stringify({ url }) }),
 
-  plan: (requirement: string, documentIds: string[]) =>
+  plan: (requirement: string, documentIds: string[], depth: "quick" | "standard" | "deep" = "standard") =>
     req<PlanResponse>("/api/plan", {
       method: "POST",
-      body: JSON.stringify({ requirement, documentIds, mode: "planner" }),
+      body: JSON.stringify({ requirement, documentIds, mode: "planner", depth }),
       signal: AbortSignal.timeout(15 * 60 * 1000)
     }),
   generate: (plan: { outlineId: string; outline: PlanResponse["outline"] }) =>

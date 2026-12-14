@@ -55,25 +55,46 @@ export async function writeCache(result: ProbeResult): Promise<void> {
   await writeFile(file, JSON.stringify(all, null, 2), "utf8");
 }
 
-/** Run the probe against the live server. */
+/** Run the probe against the live server (local llama-server, Ollama, or API-key provider). */
 export async function measureThroughput(cfg: EngineConfig): Promise<ProbeResult> {
   const started = Date.now();
-  const res = await fetch(`${cfg.modelBaseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      model: cfg.modelName,
-      messages: [
-        { role: "system", content: "You are a measurement instrument. Obey the token count." },
-        { role: "user", content: PROBE_PROMPT }
-      ],
-      temperature: 0,
-      max_tokens: PROBE_TOKENS,
-      stream: true,
-      stream_options: { include_usage: true }
-    })
-  });
-  if (!res.ok || !res.body) throw new Error(`probe: model server HTTP ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.modelBaseUrl.replace(/\/+$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {})
+      },
+      signal: AbortSignal.timeout(45_000),
+      body: JSON.stringify({
+        model: cfg.modelName,
+        messages: [
+          { role: "system", content: "You are a measurement instrument. Obey the token count." },
+          { role: "user", content: PROBE_PROMPT }
+        ],
+        temperature: 0,
+        max_tokens: PROBE_TOKENS,
+        stream: true,
+        stream_options: { include_usage: true }
+      })
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Cannot reach model server at ${cfg.modelBaseUrl} (${msg}). Start/download a local model or enter an API key.`
+    );
+  }
+  if (!res.ok || !res.body) {
+    const body = await res.text().catch(() => "");
+    if (res.status === 503) {
+      throw new Error("Local model server is still loading weights into memory — wait a few seconds and retry.");
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`Authentication failed (HTTP ${res.status}) — check your API key.`);
+    }
+    throw new Error(`probe: model server HTTP ${res.status}${body ? ` (${body.slice(0, 140)})` : ""}`);
+  }
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -81,6 +102,7 @@ export async function measureThroughput(cfg: EngineConfig): Promise<ProbeResult>
   let firstDeltaMs: number | null = null;
   let endMs: number | null = null;
   let completionTokens = 0;
+  let chunkDeltas = 0;
   let buffer = "";
   for (;;) {
     const { done, value } = await reader.read();
@@ -97,17 +119,16 @@ export async function measureThroughput(cfg: EngineConfig): Promise<ProbeResult>
       }
       try {
         const chunk = JSON.parse(payload) as {
-          choices?: { delta?: { content?: string } }[];
+          choices?: { delta?: { content?: string; reasoning_content?: string } }[];
           usage?: { completion_tokens?: number };
         };
-        const delta = chunk.choices?.[0]?.delta as
-          | { content?: string | null; reasoning_content?: string | null }
-          | undefined;
+        const delta = chunk.choices?.[0]?.delta;
         // Qwen3 streams its "thinking" as reasoning_content; either counts as first token.
         if (delta?.content || delta?.reasoning_content) {
           const now = Date.now();
           ttftMs ??= now - started;
           firstDeltaMs ??= now;
+          chunkDeltas += 1;
         }
         if (chunk.usage?.completion_tokens) completionTokens = chunk.usage.completion_tokens;
       } catch {
@@ -116,12 +137,13 @@ export async function measureThroughput(cfg: EngineConfig): Promise<ProbeResult>
     }
   }
   endMs ??= Date.now();
+  const effectiveTokens = completionTokens || chunkDeltas;
   const decodeSeconds = firstDeltaMs ? (endMs - firstDeltaMs) / 1000 : 0;
   // decode speed excludes prefill; fall back to total-time average if no deltas seen
-  const tokPerSec = completionTokens
+  const tokPerSec = effectiveTokens
     ? decodeSeconds > 0
-      ? completionTokens / decodeSeconds
-      : completionTokens / ((endMs - started) / 1000)
+      ? effectiveTokens / decodeSeconds
+      : effectiveTokens / ((endMs - started) / 1000)
     : 0;
   const result: ProbeResult = {
     model: cfg.modelName,
@@ -150,7 +172,7 @@ export function formatEta(seconds: number): string {
   if (seconds <= 0) return "unknown";
   const m = Math.floor(seconds / 60);
   if (m < 1) return "<1 min";
-  if (m < 60) return `â‰ˆ ${m} min`;
+  if (m < 60) return `\u2248 ${m} min`;
   const h = Math.floor(m / 60);
-  return `â‰ˆ ${h} h ${m % 60} min`;
+  return `\u2248 ${h} h ${m % 60} min`;
 }
