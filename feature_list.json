@@ -83,8 +83,8 @@
       "id": "F12",
       "behavior": "Full-loop re-verification inside the installed app after the pedagogy + flashcards work",
       "verification": "node scripts/verify-installed-loop.mjs",
-      "state": "planned",
-      "evidence": "migrations 003/004 must apply on first boot of the installed copy"
+      "state": "passing",
+      "evidence": "rebuilt installer (419.3 MB) installed at %LOCALAPPDATA%\\Kitsune; sidecars auto-started in 12s; migrations 1-4 applied on first boot; /api/graph (6 nodes, 5 edges, 2 weak), /api/review (2 spots), /api/flashcards (3 cards), /api/tutor (4 citations) all answering from the installed engine; window alive"
     },
     {
       "id": "F13",
