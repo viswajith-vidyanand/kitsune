@@ -18,7 +18,7 @@ const call = <T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> =>
 export interface AnswerEvidence {
   reasoning?: string | null;
   /** 0 = guessing, 1 = unsure, 2 = confident */
-  confidence?: number;
+  confidence?: number | null;
   correct?: boolean | null;
 }
 

@@ -613,7 +613,13 @@ function Calibration({ onBack, onNext }: { onBack: () => void; onNext: () => voi
         setState("done");
       })
       .catch((e) => {
-        setErr(e instanceof Error ? e.message : String(e));
+        // the raw message ("fetch failed") tells the user nothing — name the cause
+        const raw = e instanceof Error ? e.message : String(e);
+        setErr(
+          /fetch failed|network|econnrefused/i.test(raw)
+            ? "The model server isn't reachable. Start llama-server (port 8080) and run the test again — ETAs stay honest until it's measured."
+            : raw
+        );
         setState("error");
       });
   };

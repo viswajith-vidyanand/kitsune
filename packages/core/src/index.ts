@@ -104,6 +104,38 @@ export interface ReviewSpot {
   confidence: "guessing" | "unsure" | "confident" | null;
 }
 
+/* ── the knowledge graph (derived, never stored) ───────────────────────────── */
+
+export type GraphNodeKind = "lesson" | "module" | "scene" | "weak";
+export type GraphNodeStrength = "strong" | "weak" | "unvisited";
+
+export interface GraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  label: string;
+  /** parent in the structural tree (a module's lesson, a scene's module) */
+  parent: string | null;
+  lessonId: string;
+  strength: GraphNodeStrength;
+  engagements: number;
+  /** for weak nodes: their own words */
+  reasoning?: string;
+  confidence?: "guessing" | "unsure" | "confident";
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  /** structure = the lesson's own tree · carry = the same topic in another classroom */
+  kind: "structure" | "carry";
+}
+
+export interface KnowledgeGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  counts: { lessons: number; modules: number; scenes: number; visited: number; weak: number };
+}
+
 export interface LessonScene {
   id: string;
   type: string;

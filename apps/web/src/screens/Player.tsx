@@ -115,13 +115,14 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
   const left = Math.max(scenes.length - (safeIdx + 1), 0);
 
   const advance = () => {
-    // the answer's evidence rides with the completion — right/wrong alone says
-    // THAT it broke; the reasoning says WHERE, which is what the teacher repairs
-    db.setProgress(lessonId, scene.id, true, verdict?.correct ? 1 : null, {
-      reasoning: reasoning.trim() || null,
-      confidence,
-      correct: verdict ? verdict.correct : null
-    }).catch(() => {});
+    // Non-quiz scenes (slides, videos) record their completion here; quiz evidence
+    // is already written per answer at grade time, so this must not overwrite it.
+    if (scene.type !== "quiz") {
+      engine
+        .setProgress(lessonId, scene.id, true, null, { reasoning: null, confidence: null, correct: null })
+        .catch(() => db.setProgress(lessonId, scene.id, true, null, { reasoning: null, confidence: null, correct: null }))
+        .catch(() => {});
+    }
     if (scene.type === "quiz" && qIndex < questions.length - 1) {
       setQIndex((q) => q + 1);
       setAnswer("");
@@ -299,6 +300,15 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
                 const res = gradeQuestion(question, answer);
                 if (res.correct) setQuizScore((s) => s + 1);
                 setVerdict(res);
+                // the evidence is written the moment the answer is graded — never
+                // at advance time, or every answer but the last would be lost.
+                // The engine is the single writer (installed app AND dev browser);
+                // the Tauri bridge is the native fallback when the engine is down.
+                const evidence = { reasoning: reasoning.trim() || null, confidence, correct: res.correct };
+                engine
+                  .setProgress(lessonId, scene.id, true, res.correct ? 1 : null, evidence)
+                  .catch(() => db.setProgress(lessonId, scene.id, true, res.correct ? 1 : null, evidence))
+                  .catch(() => {});
               }}
               onNext={advance}
               onMood={handleMood}

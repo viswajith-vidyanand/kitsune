@@ -3,7 +3,7 @@
  * dev proxy serves /engine â†’ 127.0.0.1:8781; in the browser the same client
  * works against LEARNSMITH_ENGINE_URL directly (BUILD.md Â§6 dev loop).
  */
-import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint, ReviewSpot } from "@kitsune/core";
+import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint, ReviewSpot, KnowledgeGraph } from "@kitsune/core";
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
@@ -87,6 +87,22 @@ export const engine = {
   lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
   /** what the learner got wrong, across every classroom — the recap + planner read it */
   review: () => req<{ spots: ReviewSpot[]; count: number }>("/api/review"),
+
+  /** Record answer evidence. The engine is the single writer in both modes
+   *  (installed app + dev browser); the Tauri bridge is the native fallback. */
+  setProgress: (
+    lessonId: string,
+    sceneId: string,
+    completed: boolean,
+    score?: number | null,
+    evidence?: { reasoning?: string | null; confidence?: number | null; correct?: boolean | null }
+  ) =>
+    req<{ success: boolean }>("/api/progress", {
+      method: "POST",
+      body: JSON.stringify({ lessonId, sceneId, completed, score: score ?? null, evidence: evidence ?? null })
+    }),
+  /** the knowledge graph — derived on every read (never stored) */
+  graph: () => req<{ graph: KnowledgeGraph }>("/api/graph"),
 
   flashcards: () => req<{ cards: Flashcard[]; total: number; due: number }>("/api/flashcards"),
   dueCards: () => req<{ cards: Flashcard[]; count: number }>("/api/flashcards/due"),

@@ -8,6 +8,7 @@ import { planOutline, moduleManifest, type Outline } from "./agent/pipeline.js";
 import { cachedProbe } from "./model/probe.js";
 import { initModules } from "./agent/queue.js";
 import { collectReviewSpots, weakSpotsPrompt } from "./agent/review.js";
+import { buildGraph } from "./agent/graph.js";
 
 function json(res: ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
@@ -106,6 +107,12 @@ export async function handleGetOutline(res: ServerResponse, ctx: PlanContext, ou
 export async function handleReview(res: ServerResponse, ctx: PlanContext): Promise<void> {
   const spots = collectReviewSpots(ctx.storage);
   json(res, 200, { success: true, spots, count: spots.length });
+}
+
+/** The knowledge graph — derived on every read from lessons + answer evidence. */
+export async function handleGraph(res: ServerResponse, ctx: PlanContext): Promise<void> {
+  const graph = buildGraph(ctx.storage);
+  json(res, 200, { success: true, graph });
 }
 
 /** Real lessons (id prefix les_) + their progress — Library and Player read these. */

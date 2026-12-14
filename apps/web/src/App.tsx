@@ -16,6 +16,7 @@ import { Player } from "./screens/Player";
 import { SessionRecap } from "./screens/SessionRecap";
 import { TutorChat } from "./screens/TutorChat";
 import { Review } from "./screens/Review";
+import { Knowledge } from "./screens/Knowledge";
 import { Settings } from "./screens/Settings";
 import { engine, type PlanResponse } from "./api/engine";
 import { inTauri } from "./api/db";
@@ -29,10 +30,11 @@ type Route =
   | "player"
   | "recap"
   | "review"
+  | "knowledge"
   | "tutor"
   | "settings";
 
-const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "review", "tutor", "settings"];
+const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "review", "knowledge", "tutor", "settings"];
 
 function route(): Route {
   const h = location.hash.replace("#/", "") as Route;
@@ -310,6 +312,15 @@ export function App() {
           )}
 
           {view === "review" && <Review lessonId={lessonId} onExit={() => go("library")} />}
+
+          {view === "knowledge" && (
+            <Knowledge
+              onOpenLesson={(id) => {
+                setLessonId(id);
+                go("player");
+              }}
+            />
+          )}
 
           {view === "recap" && !lessonId && (
             <main className="flex-1 p-gutter-xl max-w-2xl mx-auto w-full flex flex-col justify-center gap-gutter-md">

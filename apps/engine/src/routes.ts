@@ -16,7 +16,7 @@ import { ingestWebPage } from "./ingest/web.js";
 import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
-import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, handleReview, type PlanContext } from "./routes.plan.js";
+import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, handleReview, handleGraph, type PlanContext } from "./routes.plan.js";
 import { handleFlashcards, handleFlashcardsDue, handleSeed, handleGrade } from "./routes.flashcards.js";
 import { retrieveBm25, chunkText, type Chunk, type TutorAnswer, type Citation } from "./routes/tutor.js";
 import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
@@ -99,8 +99,30 @@ export function createEngine(
         await handlePlan(req, res, { cfg, storage } as PlanContext);
         return;
       }
+      if (url.pathname === "/api/progress" && req.method === "POST") {
+        // one writer path for both modes: the installed app and the dev browser
+        // both talk to the engine, which owns the shared SQLite file.
+        const body = JSON.parse(await readBody(req)) as {
+          lessonId: string;
+          sceneId: string;
+          completed?: boolean;
+          score?: number | null;
+          evidence?: { reasoning?: string | null; confidence?: number | null; correct?: boolean | null };
+        };
+        if (!body.lessonId || !body.sceneId) {
+          json(res, 400, { success: false, error: "lessonId and sceneId are required" });
+          return;
+        }
+        storage.progress.set(body.lessonId, body.sceneId, body.completed ?? true, body.score ?? null, body.evidence ?? null);
+        json(res, 200, { success: true });
+        return;
+      }
       if (url.pathname === "/api/review" && req.method === "GET") {
         await handleReview(res, { cfg, storage } as PlanContext);
+        return;
+      }
+      if (url.pathname === "/api/graph" && req.method === "GET") {
+        await handleGraph(res, { cfg, storage } as PlanContext);
         return;
       }
       // ── flashcards (spaced review) ──────────────────────────────────────────────
