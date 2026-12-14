@@ -42,8 +42,10 @@ And it measures, never promises: it probes your machine's real tokens/sec and
 prices every lesson from that number before it starts.
 
 ```
-This machine, just measured:  qwen3-8b-q4_k_m · 43.5 tok/s
-A 15-scene lesson:            ≈ 11 minutes
+Example — the app prints this on your machine before it starts teaching:
+
+  This machine, just measured:  qwen3-8b-q4_k_m · 43.5 tok/s
+  A 15-scene lesson:            ≈ 11 minutes
 ```
 
 ---
@@ -182,6 +184,10 @@ itself — no terminal, no `npm start`, no docs to read first.
 **Windows (x64)** — grab the latest installer from
 [Releases](../../releases) and run it.
 
+> **No installer published yet** — the first release is being cut. Until it
+> lands, the fully-supported path is [Build from source](#-build-from-source),
+> which takes about ten minutes.
+
 > Windows may warn about an "unknown publisher" — the installer is unsigned by
 > choice for now. No telemetry is in the binary to be afraid of.
 
@@ -200,6 +206,9 @@ file it wants and where to put it (a one-line command, no wizard).
 ---
 
 ## 🔨 Build from source
+
+Needs **Node ≥ 22.19**, **pnpm 12.x** (Corepack), and a **Rust stable** toolchain
+with the MSVC build tools for Tauri. You don't need CUDA until you fetch the model.
 
 ```bash
 git clone https://github.com/<you>/kitsune.git && cd kitsune
