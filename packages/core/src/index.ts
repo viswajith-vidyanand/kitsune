@@ -86,6 +86,22 @@ export interface ProgressRow {
   sceneId: string;
   completed: boolean;
   quizScore: number | null;
+  /** the learner's own words on this answer (migration 003) */
+  reasoning?: string | null;
+  /** 0 = guessing, 1 = unsure, 2 = confident */
+  confidence?: number | null;
+  /** true/false for quiz scenes; null for scenes that aren't checks */
+  correct?: boolean | null;
+}
+
+/** A scene the learner answered wrongly — what "to review next time" is made of. */
+export interface ReviewSpot {
+  lessonId: string;
+  lessonTitle: string;
+  sceneId: string;
+  sceneTitle: string;
+  reasoning: string | null;
+  confidence: "guessing" | "unsure" | "confident" | null;
 }
 
 export interface LessonScene {

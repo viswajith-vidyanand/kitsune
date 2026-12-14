@@ -10,6 +10,7 @@ import { useAsync } from "../hooks";
 import { gradeQuestion } from "../lib/format";
 import type { QuizQuestion } from "../components/QuizScene";
 import { TeacherSprite, TypewriterText, type FoxState } from "../components/TeacherSprite";
+import type { ReviewSpot } from "@kitsune/core";
 
 export function SessionRecap({
   lessonId,
@@ -21,6 +22,9 @@ export function SessionRecap({
   onContinue: () => void;
 }) {
   const { data } = useAsync(() => engine.lesson(lessonId), [lessonId]);
+  /** the learner's real weak spots across every classroom (engine /api/review) */
+  const { data: review } = useAsync(() => engine.review().catch(() => ({ spots: [], count: 0 })), []);
+  const spots: ReviewSpot[] = review?.spots ?? [];
   const [picked, setPicked] = useState<Record<number, { opt: string; ok: boolean }>>({});
   const [foxMood, setFoxMood] = useState<FoxState>("congratulating");
   const [foxLine, setFoxLine] = useState("“Two quick exit questions!”");
@@ -209,11 +213,49 @@ export function SessionRecap({
               </span>
               <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">What to Review</h2>
             </div>
-            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {toReview.length > 0
-                ? `${toReview.length} scene${toReview.length > 1 ? "s" : ""} remaining (${toReview[0]?.title}) — jump back in whenever you’re ready.`
-                : "Everything in this classroom landed cleanly! The fox weaves weak spots into future rooms automatically."}
-            </p>
+
+            {/* real review spots: answers the learner got wrong, with their own words */}
+            {spots && spots.length > 0 ? (
+              <div className="flex flex-col gap-gutter-sm">
+                {spots.slice(0, 5).map((s) => (
+                  <div key={`${s.lessonId}:${s.sceneId}`} className="flex flex-col gap-gutter-xs">
+                    <div className="flex items-center justify-between gap-gutter-sm">
+                      <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                        {s.sceneTitle}
+                      </span>
+                      {s.confidence && (
+                        <span
+                          className="font-mono text-mono-xs px-gutter-xs py-0.5 rounded-full"
+                          style={{
+                            background:
+                              s.confidence === "confident"
+                                ? "var(--color-light-error-container)"
+                                : "var(--color-light-surface-container-high)",
+                            color: "var(--color-light-on-surface-variant)"
+                          }}
+                        >
+                          {s.confidence}
+                        </span>
+                      )}
+                    </div>
+                    {s.reasoning && (
+                      <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        you said: “{s.reasoning}”
+                      </span>
+                    )}
+                  </div>
+                ))}
+                <p className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs">
+                  The fox weaves these into the next room — starting from where it broke.
+                </p>
+              </div>
+            ) : (
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {toReview.length > 0
+                  ? `${toReview.length} scene${toReview.length > 1 ? "s" : ""} remaining (${toReview[0]?.title}) — jump back in whenever you’re ready.`
+                  : "Everything in this classroom landed cleanly! No weak spots queued."}
+              </p>
+            )}
           </section>
 
           <section className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">

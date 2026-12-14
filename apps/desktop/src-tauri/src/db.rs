@@ -84,7 +84,8 @@ impl Db {
         // (version, sql) â€” append here as the app grows
         let migrations: Vec<(i64, &str)> = vec![
             (1, include_str!("../migrations/001_init.sql")),
-            (2, include_str!("../migrations/002_documents_text.sql"))
+            (2, include_str!("../migrations/002_documents_text.sql")),
+            (3, include_str!("../migrations/003_answer_evidence.sql"))
         ];
         for (version, sql) in migrations {
             if version <= current {
@@ -300,14 +301,32 @@ impl Db {
     }
 
     // â”€â”€ progress â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    pub fn set_progress(&self, lesson_id: &str, scene_id: &str, completed: bool, score: Option<f64>) -> Result<(), String> {
+    /// Record an answer's evidence: the learner's own words, how sure they were,
+    /// and whether they were right. `evidence` carries them (None on slide scenes).
+    pub fn set_progress(
+        &self,
+        lesson_id: &str,
+        scene_id: &str,
+        completed: bool,
+        score: Option<f64>,
+        evidence: Option<&Value>,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
+        let reasoning = evidence
+            .and_then(|e| e.get("reasoning"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        let confidence = evidence.and_then(|e| e.get("confidence")).and_then(|v| v.as_i64());
+        let correct = evidence
+            .and_then(|e| e.get("correct"))
+            .and_then(|v| v.as_bool())
+            .map(|b| b as i64);
         conn.execute(
-            "INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at)
-             VALUES (?1,?2,?3,?4,?5)
+            "INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
              ON CONFLICT (lesson_id, scene_id)
-             DO UPDATE SET completed=?3, quiz_score=?4, updated_at=?5",
-            params![lesson_id, scene_id, completed as i64, score, now()],
+             DO UPDATE SET completed=?3, quiz_score=?4, updated_at=?5, reasoning=?6, confidence=?7, correct=?8",
+            params![lesson_id, scene_id, completed as i64, score, now(), reasoning, confidence, correct],
         )
         .map_err(|e| e.to_string())?;
         Ok(())
@@ -317,7 +336,8 @@ impl Db {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn
             .prepare(
-                "SELECT scene_id, completed, quiz_score, updated_at FROM progress WHERE lesson_id=?1",
+                "SELECT scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct
+                 FROM progress WHERE lesson_id=?1",
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
@@ -327,6 +347,9 @@ impl Db {
                     "completed": r.get::<_, i64>(1)? != 0,
                     "quizScore": r.get::<_, Option<f64>>(2)?,
                     "updatedAt": r.get::<_, String>(3)?,
+                    "reasoning": r.get::<_, Option<String>>(4)?,
+                    "confidence": r.get::<_, Option<i64>>(5)?,
+                    "correct": r.get::<_, Option<i64>>(6)?.map(|c| c != 0),
                 }))
             })
             .map_err(|e| e.to_string())?;
@@ -390,8 +413,15 @@ pub fn db_get_lesson(db: tauri::State<'_, Db>, id: String) -> Result<Value, Stri
 }
 
 #[tauri::command]
-pub fn db_set_progress(db: tauri::State<'_, Db>, lesson_id: String, scene_id: String, completed: bool, score: Option<f64>) -> Result<(), String> {
-    db.set_progress(&lesson_id, &scene_id, completed, score)
+pub fn db_set_progress(
+    db: tauri::State<'_, Db>,
+    lesson_id: String,
+    scene_id: String,
+    completed: bool,
+    score: Option<f64>,
+    evidence: Option<Value>,
+) -> Result<(), String> {
+    db.set_progress(&lesson_id, &scene_id, completed, score, evidence.as_ref())
 }
 
 #[tauri::command]
@@ -407,9 +437,9 @@ mod tests {
     #[test]
     fn migration_is_idempotent() {
         let db = Db::init_memory();
-        assert_eq!(db.migrations_applied().unwrap(), 2); // 001 + 002
+        assert_eq!(db.migrations_applied().unwrap(), 3); // 001 + 002 + 003
         db.migrate().unwrap(); // second run applies nothing
-        assert_eq!(db.migrations_applied().unwrap(), 2);
+        assert_eq!(db.migrations_applied().unwrap(), 3);
     }
 
     #[test]
@@ -448,9 +478,27 @@ mod tests {
         })).unwrap();
         let lesson = db.get_lesson("L1").unwrap();
         assert_eq!(lesson["dsl"]["scenes"][0]["id"], "s1");
-        db.set_progress("L1", "s1", true, Some(1.0)).unwrap();
+        db.set_progress("L1", "s1", true, Some(1.0), None).unwrap();
         let p = db.get_progress("L1").unwrap();
         assert_eq!(p[0]["completed"], true);
         assert_eq!(p[0]["quizScore"], 1.0);
+    }
+
+    #[test]
+    fn answer_evidence_roundtrip() {
+        let db = Db::init_memory();
+        db.add_lesson(&json!({ "id": "L1", "title": "ECT281", "description": "exam prep", "dsl": {} })).unwrap();
+        db.set_progress(
+            "L1",
+            "s1",
+            true,
+            Some(0.0),
+            Some(&json!({ "reasoning": "I thought feedback lowers gain", "confidence": 1, "correct": false })),
+        )
+        .unwrap();
+        let p = db.get_progress("L1").unwrap();
+        assert_eq!(p[0]["reasoning"], "I thought feedback lowers gain");
+        assert_eq!(p[0]["confidence"], 1);
+        assert_eq!(p[0]["correct"], false);
     }
 }

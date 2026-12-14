@@ -49,12 +49,20 @@ const OUTLINE_INSTRUCTION = [
 ].join("\n");
 
 /** The run goal: requirement + material summaries + the active skills. */
-export function buildGoal(opts: { requirement: string; docs: { name: string; text: string }[]; skills: Skill[] }): string {
+export function buildGoal(opts: {
+  requirement: string;
+  docs: { name: string; text: string }[];
+  skills: Skill[];
+  /** the learner's weak spots from past answers (docs/teaching-methodology.md §5) */
+  weakSpots?: string;
+}): string {
   const docPart = opts.docs.length
     ? opts.docs.map((d) => `### ${d.name}\n${d.text.slice(0, 4000)}`).join("\n\n")
     : "(no uploaded materials — the model's knowledge plus web search will teach this)";
   return [
     `REQUIREMENT: ${opts.requirement}`,
+    "",
+    opts.weakSpots ?? "",
     "",
     "MATERIALS:",
     docPart,
@@ -92,6 +100,8 @@ export async function planOutline(opts: {
   docs: { name: string; text: string }[];
   skills: Skill[];
   mode?: "planner" | "team";
+  /** weak-spot paragraph from collectReviewSpots() — woven into the plan when present */
+  weakSpots?: string;
 }): Promise<PlanResult> {
   const cfg = loadConfig();
   const goal = buildGoal(opts);

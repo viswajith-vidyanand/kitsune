@@ -46,6 +46,9 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
   const [quizScore, setQuizScore] = useState(0);
   const [answer, setAnswer] = useState("");
   const [verdict, setVerdict] = useState<{ correct: boolean; review: boolean; explanation: string } | null>(null);
+  /** the learner's own words + confidence on this answer (teaching-methodology §5/§9) */
+  const [reasoning, setReasoning] = useState("");
+  const [confidence, setConfidence] = useState(1);
   const [hideChrome, setHideChrome] = useState(false);
   const [moodOverride, setMoodOverride] = useState<{ mood: FoxState; line?: string } | null>(null);
 
@@ -112,10 +115,18 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
   const left = Math.max(scenes.length - (safeIdx + 1), 0);
 
   const advance = () => {
-    db.setProgress(lessonId, scene.id, true, verdict?.correct ? 1 : null).catch(() => {});
+    // the answer's evidence rides with the completion — right/wrong alone says
+    // THAT it broke; the reasoning says WHERE, which is what the teacher repairs
+    db.setProgress(lessonId, scene.id, true, verdict?.correct ? 1 : null, {
+      reasoning: reasoning.trim() || null,
+      confidence,
+      correct: verdict ? verdict.correct : null
+    }).catch(() => {});
     if (scene.type === "quiz" && qIndex < questions.length - 1) {
       setQIndex((q) => q + 1);
       setAnswer("");
+      setReasoning("");
+      setConfidence(1);
       setVerdict(null);
       setMoodOverride({ mood: "thinking", line: "“Here’s the next question!”" });
       return;
@@ -129,13 +140,14 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
     setQIndex(0);
     setQuizScore(0);
     setAnswer("");
+    setReasoning("");
     setVerdict(null);
     setMoodOverride(null);
     setIndex(nextIdx);
   };
 
   return (
-    <div className="flex-1 flex flex-col">
+    <main className="flex-1 flex flex-col">
       {/* Contextual Sub-Header Bar */}
       <div className="px-gutter-lg py-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-sm">
@@ -278,6 +290,10 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
               score={quizScore}
               answer={answer}
               setAnswer={setAnswer}
+              reasoning={reasoning}
+              setReasoning={setReasoning}
+              confidence={confidence}
+              setConfidence={setConfidence}
               verdict={verdict}
               onGrade={() => {
                 const res = gradeQuestion(question, answer);
@@ -368,6 +384,6 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
           </footer>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

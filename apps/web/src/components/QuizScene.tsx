@@ -10,9 +10,17 @@ export interface QuizQuestion {
   type: string;
   question: string;
   options?: (string | { value?: string; label?: string })[];
-  answer: string;
+  answer?: unknown;
   analysis?: string;
 }
+
+/** How sure the learner is — a wrong answer given confidently is a misconception,
+ *  a wrong guess is just a gap; the teacher treats them differently. */
+const CONFIDENCE = [
+  { n: 0, label: "Guessing" },
+  { n: 1, label: "Unsure" },
+  { n: 2, label: "Confident" }
+] as const;
 
 export function QuizScene({
   sceneId,
@@ -23,6 +31,10 @@ export function QuizScene({
   score,
   answer,
   setAnswer,
+  reasoning,
+  setReasoning,
+  confidence,
+  setConfidence,
   verdict,
   onGrade,
   onNext,
@@ -37,6 +49,12 @@ export function QuizScene({
   score: number;
   answer: string;
   setAnswer: (s: string) => void;
+  /** the learner's own words — the teacher reads these (teaching-methodology §5) */
+  reasoning: string;
+  setReasoning: (s: string) => void;
+  /** 0 = guessing, 1 = unsure, 2 = confident */
+  confidence: number;
+  setConfidence: (n: number) => void;
   verdict: { correct: boolean; review: boolean; explanation: string } | null;
   onGrade: () => void;
   onNext: () => void;
@@ -151,6 +169,56 @@ export function QuizScene({
             placeholder="Type your answer…"
             className="w-full p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
           />
+        )}
+
+        {/* The learner's own words — optional, but this is how the teacher learns
+            WHERE understanding broke, not just THAT it did (theory §5, §9). */}
+        {!verdict && (
+          <div className="flex flex-col gap-gutter-sm rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md">
+            <label
+              htmlFor={`reasoning-${sceneId}`}
+              className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            >
+              Why do you think that?{" "}
+              <span className="font-normal opacity-70">— optional, but it tells me exactly where to help</span>
+            </label>
+            <textarea
+              id={`reasoning-${sceneId}`}
+              rows={2}
+              value={reasoning}
+              onChange={(e) => setReasoning(e.target.value)}
+              placeholder="Think out loud — even “I’m not sure why, I just guessed” is useful."
+              className="w-full p-gutter-sm rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+            />
+            <div className="flex flex-wrap items-center gap-gutter-xs">
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mr-gutter-xs">
+                How sure are you?
+              </span>
+              {CONFIDENCE.map((c) => (
+                <button
+                  key={c.n}
+                  type="button"
+                  aria-pressed={confidence === c.n}
+                  onClick={() => setConfidence(c.n)}
+                  className={`px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm border transition-colors duration-state-change ${
+                    confidence === c.n
+                      ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-primary dark:border-dark-primary"
+                      : "bg-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Repair: quote their own words back so the exact weak spot gets fixed */}
+        {verdict && !verdict.correct && reasoning.trim() && (
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <strong>You said:</strong> “{reasoning.trim()}”{" "}
+            <span className="opacity-70">— that’s the exact spot to repair.</span>
+          </p>
         )}
 
         {/* Verdict Explanation */}

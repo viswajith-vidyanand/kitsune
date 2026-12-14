@@ -3,7 +3,7 @@
  * dev proxy serves /engine â†’ 127.0.0.1:8781; in the browser the same client
  * works against LEARNSMITH_ENGINE_URL directly (BUILD.md Â§6 dev loop).
  */
-import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint } from "@kitsune/core";
+import type { JobSnapshot, LessonSummary, LessonDetail, DocumentRecord, SystemInfo, ModelProbe, TeacherEvent, SettingHint, ReviewSpot } from "@kitsune/core";
 
 export const ENGINE_BASE = import.meta.env.VITE_ENGINE_URL ?? "/engine";
 
@@ -68,6 +68,8 @@ export const engine = {
   job: (jobId: string) => req<JobSnapshot>(`/api/jobs/${jobId}`),
 
   lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
+  /** what the learner got wrong, across every classroom — the recap + planner read it */
+  review: () => req<{ spots: ReviewSpot[]; count: number }>("/api/review"),
   lesson: (lessonId: string) => req<{ lesson: LessonDetail }>(`/api/lessons/${lessonId}`).then((r) => r.lesson),
 
   /** Grounded tutor answer — BM25 retrieval over the ingested documents with citations. */

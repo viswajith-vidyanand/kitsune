@@ -15,7 +15,8 @@ import { MIGRATIONS_DIR } from "./paths.js";
 /** Ordered migration files â€” forward-only, single-sourced with the Rust core. */
 export const MIGRATIONS: { version: number; file: string }[] = [
   { version: 1, file: "001_init.sql" },
-  { version: 2, file: "002_documents_text.sql" }
+  { version: 2, file: "002_documents_text.sql" },
+  { version: 3, file: "003_answer_evidence.sql" }
 ];
 
 export interface EngineStorage {
@@ -36,8 +37,15 @@ export interface EngineStorage {
     get: (id: string) => unknown;
   };
   progress: {
-    set: (lessonId: string, sceneId: string, completed: boolean, score?: number | null) => void;
+    set: (
+      lessonId: string,
+      sceneId: string,
+      completed: boolean,
+      score?: number | null,
+      evidence?: { reasoning?: string | null; confidence?: number | null; correct?: boolean | null } | null
+    ) => void;
     get: (lessonId: string) => unknown[];
+    all: () => unknown[];
   };
   close: () => void;
 }
@@ -136,14 +144,42 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
   };
 
   const progress = {
-    set: (lessonId: string, sceneId: string, completed: boolean, score: number | null = null) =>
+    set: (
+      lessonId: string,
+      sceneId: string,
+      completed: boolean,
+      score: number | null = null,
+      evidence?: { reasoning?: string | null; confidence?: number | null; correct?: boolean | null } | null
+    ) =>
       db.prepare(
-        `INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at)
-         VALUES (?,?,?,?,?)
-         ON CONFLICT (lesson_id, scene_id) DO UPDATE SET completed=?, quiz_score=?, updated_at=?`
-      ).run(lessonId, sceneId, completed ? 1 : 0, score, new Date().toISOString(), completed ? 1 : 0, score, new Date().toISOString()),
+        `INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct)
+         VALUES (?,?,?,?,?,?,?,?)
+         ON CONFLICT (lesson_id, scene_id)
+         DO UPDATE SET completed=?, quiz_score=?, updated_at=?, reasoning=?, confidence=?, correct=?`
+      ).run(
+        lessonId,
+        sceneId,
+        completed ? 1 : 0,
+        score,
+        new Date().toISOString(),
+        evidence?.reasoning ?? null,
+        evidence?.confidence ?? null,
+        evidence?.correct == null ? null : evidence.correct ? 1 : 0,
+        completed ? 1 : 0,
+        score,
+        new Date().toISOString(),
+        evidence?.reasoning ?? null,
+        evidence?.confidence ?? null,
+        evidence?.correct == null ? null : evidence.correct ? 1 : 0
+      ),
     get: (lessonId: string) =>
-      db.prepare("SELECT scene_id AS sceneId, completed, quiz_score AS quizScore FROM progress WHERE lesson_id = ?").all(lessonId)
+      db.prepare(
+        "SELECT scene_id AS sceneId, completed, quiz_score AS quizScore, reasoning, confidence, correct FROM progress WHERE lesson_id = ?"
+      ).all(lessonId),
+    all: () =>
+      db.prepare(
+        "SELECT lesson_id AS lessonId, scene_id AS sceneId, completed, quiz_score AS quizScore, reasoning, confidence, correct FROM progress"
+      ).all()
   };
 
   return { documents, jobs, lessons, progress, close: () => db.close() };

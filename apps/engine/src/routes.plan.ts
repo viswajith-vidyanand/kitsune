@@ -7,6 +7,7 @@ import { researchTopic } from "./agent/researcher.js";
 import { planOutline, moduleManifest, type Outline } from "./agent/pipeline.js";
 import { cachedProbe } from "./model/probe.js";
 import { initModules } from "./agent/queue.js";
+import { collectReviewSpots, weakSpotsPrompt } from "./agent/review.js";
 
 function json(res: ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json" });
@@ -57,7 +58,16 @@ export async function handlePlan(
   }
 
   const { skills } = await loadSkills();
-  const result = await planOutline({ requirement: body.requirement, docs: withText, skills, mode: body.mode });
+  // the teacher remembers what got wrong last time and weaves it into this plan
+  const spots = collectReviewSpots(ctx.storage);
+  const weak = weakSpotsPrompt(spots);
+  const result = await planOutline({
+    requirement: body.requirement,
+    docs: withText,
+    skills,
+    mode: body.mode,
+    ...(weak ? { weakSpots: weak } : {})
+  });
 
   const probe = await cachedProbe(ctx.cfg);
   const tokPerSec = probe?.tokPerSec ?? 0;
@@ -90,6 +100,12 @@ export async function handleGetOutline(res: ServerResponse, ctx: PlanContext, ou
     return;
   }
   json(res, 200, { success: true, outlineId, outline: row.dsl.outline });
+}
+
+/** What the learner got wrong, for the recap's "to review next time" and the planner. */
+export async function handleReview(res: ServerResponse, ctx: PlanContext): Promise<void> {
+  const spots = collectReviewSpots(ctx.storage);
+  json(res, 200, { success: true, spots, count: spots.length });
 }
 
 /** Real lessons (id prefix les_) + their progress — Library and Player read these. */

@@ -5,7 +5,7 @@
  * and Replay Setup Tour affordance.
  */
 import { useState } from "react";
-import { engine } from "../api/engine";
+import { ENGINE_BASE, engine } from "../api/engine";
 import { useAsync } from "../hooks";
 import { formatEtaShort } from "../lib/format";
 
@@ -46,7 +46,7 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
   const saveProvider = async () => {
     setSaveMsg(null);
     try {
-      const res = await fetch("/engine/api/providers", {
+      const res = await fetch(`${ENGINE_BASE}/api/providers`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

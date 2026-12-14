@@ -16,7 +16,7 @@ import { ingestWebPage } from "./ingest/web.js";
 import { openDb, type EngineStorage } from "./storage.js";
 import { loadSkills } from "./skills.js";
 import { TeacherEventBus } from "./teacher/events.js";
-import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, type PlanContext } from "./routes.plan.js";
+import { handlePlan, handleGetOutline, handleListLessons, handleGetLesson, handleReview, type PlanContext } from "./routes.plan.js";
 import { retrieveBm25, chunkText, type Chunk, type TutorAnswer, type Citation } from "./routes/tutor.js";
 import { handleGenerate, handleGetJob, type GenerateContext } from "./routes.generate.js";
 import { GenerationRunner } from "./agent/runner.js";
@@ -96,6 +96,10 @@ export function createEngine(
       }
       if (url.pathname === "/api/plan" && req.method === "POST") {
         await handlePlan(req, res, { cfg, storage } as PlanContext);
+        return;
+      }
+      if (url.pathname === "/api/review" && req.method === "GET") {
+        await handleReview(res, { cfg, storage } as PlanContext);
         return;
       }
       const outlineMatch = url.pathname.match(/^\/api\/outlines\/([\w-]+)$/);

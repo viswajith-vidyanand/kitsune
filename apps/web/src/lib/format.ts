@@ -11,25 +11,50 @@ export function formatTok(s: number | null): string {
   return s == null ? "—" : `${s.toFixed(1)} tok/s`;
 }
 
-/** Deterministic quiz grading (BUILD.md port #10): letters, labels, or short text. */
+function extractAnswers(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.flatMap(extractAnswers);
+  if (typeof raw === "string") return raw.trim() ? [raw.trim()] : [];
+  if (typeof raw === "number") return [String(raw)];
+  if (raw && typeof raw === "object") {
+    const o = raw as { value?: unknown; label?: unknown };
+    return [...extractAnswers(o.value), ...extractAnswers(o.label)];
+  }
+  return [];
+}
+
+/** Deterministic quiz grading (BUILD.md port #10): letters, arrays, labels, or short text. */
 export function gradeQuestion(
-  question: { type: string; question: string; options?: unknown[]; answer: string; analysis?: string },
+  question: { type: string; question: string; options?: unknown[]; answer?: unknown; analysis?: string },
   response: string
 ): { correct: boolean; review: boolean; explanation: string } {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const opts = (question.options ?? []).map((o, i) =>
-    typeof o === "string" ? { value: String.fromCharCode(65 + i), label: o } : (o as { value: string; label: string })
+    typeof o === "string"
+      ? { value: String.fromCharCode(65 + i), label: o }
+      : {
+          value: String((o as { value?: unknown }).value ?? String.fromCharCode(65 + i)),
+          label: String((o as { label?: unknown; value?: unknown }).label ?? (o as { value?: unknown }).value ?? "")
+        }
   );
-  const byLetter = opts.find((o) => o.value.toUpperCase() === response.toUpperCase());
-  const answerLetter = opts.find((o) => o.value.toUpperCase() === (question.answer ?? "").toUpperCase());
-  const correct = byLetter
-    ? answerLetter?.value === byLetter.value
-    : answerLetter?.label != null && norm(answerLetter.label) === norm(response)
-      ? true
-      : norm(question.answer ?? "") === norm(response);
+  const expected = extractAnswers(question.answer);
+  const expectedValues = expected.map((exp) => {
+    const matched = opts.find(
+      (o) => o.value.toUpperCase() === exp.toUpperCase() || norm(o.label) === norm(exp)
+    );
+    return (matched?.value ?? exp).toUpperCase();
+  });
+
+  const respUpper = response.trim().toUpperCase();
+  const byLetter = opts.find((o) => o.value.toUpperCase() === respUpper);
+  const correct =
+    expected.length > 0 &&
+    (byLetter
+      ? expectedValues.includes(byLetter.value.toUpperCase())
+      : expected.some((exp) => norm(exp) === norm(response)));
+
   return {
     correct,
-    review: !correct && norm(response) !== norm(question.answer ?? ""),
+    review: !correct && expected.every((exp) => norm(response) !== norm(exp)),
     explanation: question.analysis ?? ""
   };
 }

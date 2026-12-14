@@ -156,6 +156,7 @@ export function App() {
               onDone={() => {
                 localStorage.setItem("kitsune.setup", "done");
                 setSetupDone(true);
+                go("library");
               }}
             />
           </div>
