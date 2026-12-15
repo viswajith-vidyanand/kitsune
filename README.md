@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screens/library.jpg" alt="Kitsune" width="860">
+<img src="docs/screens/library.png" alt="Kitsune" width="860">
 
 # Kitsune
 
@@ -45,12 +45,12 @@ A 15-scene lesson:            ≈ 11 minutes
 <div align="center">
 <table>
 <tr>
-<td><img src="docs/screens/player.jpg" width="400" alt="The player"></td>
-<td><img src="docs/screens/knowledge.jpg" width="400" alt="Knowledge map"></td>
+<td><img src="docs/screens/player.png" width="400" alt="The player"></td>
+<td><img src="docs/screens/knowledge.png" width="400" alt="Knowledge map"></td>
 </tr>
 <tr>
-<td><img src="docs/screens/review.jpg" width="400" alt="Review"></td>
-<td><img src="docs/screens/tutor.jpg" width="400" alt="Tutor chat"></td>
+<td><img src="docs/screens/review.png" width="400" alt="Review"></td>
+<td><img src="docs/screens/tutor.png" width="400" alt="Tutor chat"></td>
 </tr>
 </table>
 </div>
