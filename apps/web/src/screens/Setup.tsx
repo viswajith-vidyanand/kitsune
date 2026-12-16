@@ -11,6 +11,7 @@ import { engine } from "../api/engine";
 import { formatEtaShort } from "../lib/format";
 import { TeacherSprite, TypewriterText, type FoxState } from "../components/TeacherSprite";
 import { ModelSetupPanel } from "../components/ModelSetupPanel";
+import { Slider } from "../components/Slider";
 import type { ModelProbe } from "@kitsune/core";
 
 const COLD_BEATS: {
@@ -392,14 +393,19 @@ function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => v
               </h2>
               <span className="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">{ctxLabel}</span>
             </div>
-            <input
-              type="range"
+            <Slider
+              label="Context Window (Speed vs. Memory)"
+              valueLabel={ctxLabel}
               min={1}
               max={3}
               value={ctxStep}
-              onChange={(e) => {
-                const v = Number(e.target.value) as 1 | 2 | 3;
-                setCtxStep(v);
+              steps={[
+                { value: 1, label: "8K · Fastest" },
+                { value: 2, label: "16K · Balanced" },
+                { value: 3, label: "32K · Max Memory" }
+              ]}
+              onChange={(v) => {
+                setCtxStep(v as 1 | 2 | 3);
                 say(
                   v === 1
                     ? "8K keeps things ultra-snappy for short notes and quick quizzes."
@@ -409,18 +415,8 @@ function HardwareModel({ onBack, onNext }: { onBack: () => void; onNext: () => v
                   "happy"
                 );
               }}
-              onMouseEnter={() =>
-                say("16K context holds ~30 PDF pages in working memory without slowing down slide generation.")
-              }
-              onFocus={() => say("16K context holds ~30 PDF pages in working memory without slowing down slide generation.")}
-              className="w-full accent-light-primary dark:accent-dark-primary cursor-pointer"
-              aria-label="Context window size"
+              hint="Bigger windows read more of a chapter at once; smaller ones generate slides faster. Your VRAM is the real limit."
             />
-            <div className="flex justify-between font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              <span>8K (Fastest)</span>
-              <span>16K (Balanced)</span>
-              <span>32K (Max Memory)</span>
-            </div>
           </section>
 
           {/* Local Tools Checklist */}

@@ -36,6 +36,9 @@ export interface LessonSummary {
   completedScenes: number;
   warnings: number;
   createdAt: string;
+  /** ready = built and playable · planned = outline only, never finished building */
+  state: "ready" | "planned";
+  moduleCount: number;
 }
 
 export type ModuleState = "planned" | "preparing" | "ready" | "failed";

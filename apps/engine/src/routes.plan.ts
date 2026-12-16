@@ -123,14 +123,25 @@ export async function handleGraph(res: ServerResponse, ctx: PlanContext): Promis
   json(res, 200, { success: true, graph });
 }
 
-/** Real lessons (id prefix les_) + their progress — Library and Player read these. */
+/** Every classroom, including ones whose outline is stored but whose build never
+ *  finished — the Library surfaces those as recoverable instead of hiding them. */
 export async function handleListLessons(res: ServerResponse, ctx: PlanContext): Promise<void> {
   const rows = ctx.storage.lessons.list() as { id: string; title: string; description: string; createdAt: string }[];
   const lessons = rows
-    .filter((r) => r.id.startsWith("les_"))
     .map((r) => {
-      const full = ctx.storage.lessons.get(r.id) as { dsl?: { modules?: { scenes: unknown[] }[]; failures?: unknown[] } } | undefined;
-      const scenes = full?.dsl?.modules?.reduce((n, m) => n + (m.scenes?.length ?? 0), 0) ?? 0;
+      const full = ctx.storage.lessons.get(r.id) as
+        | { dsl?: { modules?: { scenes: unknown[] }[]; failures?: unknown[]; outline?: { modules?: unknown[] }; buildStarted?: boolean } }
+        | undefined;
+      const modules = full?.dsl?.modules ?? [];
+      const scenes = modules.reduce((n, m) => n + (m.scenes?.length ?? 0), 0);
+      const outlineModules = full?.dsl?.outline?.modules?.length ?? 0;
+      const built = scenes > 0;
+      // a record with no built scenes but a stored outline is a build that was
+      // interrupted (engine restart, crash) — recoverable, so show it. Once a
+      // resume has been kicked off it is buildStarted and the real classroom
+      // will appear on its own, so drop the ghost.
+      const recoverable = !built && outlineModules > 0 && !full?.dsl?.buildStarted;
+      if (!built && !recoverable) return null;
       const progress = ctx.storage.progress.get(r.id) as { completed: number }[];
       return {
         id: r.id,
@@ -139,9 +150,12 @@ export async function handleListLessons(res: ServerResponse, ctx: PlanContext): 
         sceneCount: scenes,
         completedScenes: progress.filter((p) => p.completed).length,
         warnings: (full?.dsl?.failures ?? []).length,
-        createdAt: r.createdAt
+        createdAt: r.createdAt,
+        state: built ? ("ready" as const) : ("planned" as const),
+        moduleCount: built ? modules.length : outlineModules
       };
-    });
+    })
+    .filter((l): l is NonNullable<typeof l> => l !== null);
   json(res, 200, { success: true, lessons });
 }
 

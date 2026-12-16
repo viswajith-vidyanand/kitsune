@@ -156,6 +156,8 @@ export const engine = {
   job: (jobId: string) => req<JobSnapshot>(`/api/jobs/${jobId}`),
 
   lessons: () => req<{ lessons: LessonSummary[] }>("/api/lessons").then((r) => r.lessons),
+  /** the stored outline behind a classroom that was planned but never finished building */
+  outline: (outlineId: string) => req<{ outlineId: string; outline: PlanResponse["outline"] }>(`/api/outlines/${outlineId}`),
   /** what the learner got wrong, across every classroom — the recap + planner read it */
   review: () => req<{ spots: ReviewSpot[]; count: number }>("/api/review"),
 

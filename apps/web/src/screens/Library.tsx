@@ -13,12 +13,15 @@ export function Library({
   onPlay,
   onNew,
   activeJobId,
-  onOpenNow
+  onOpenNow,
+  onResumeBuild
 }: {
   onPlay: (lessonId: string) => void;
   onNew: () => void;
   activeJobId?: string | null;
   onOpenNow?: () => void;
+  /** resume a classroom whose outline was planned but whose build never finished */
+  onResumeBuild?: (outlineId: string) => void;
 }) {
   const { data: lessons, loading, error } = useAsync(() => engine.lessons(), []);
   const { job } = useJob(activeJobId ?? null);
@@ -28,11 +31,12 @@ export function Library({
   const [previewEmpty, setPreviewEmpty] = useState(false);
   const [toastDismissed, setToastDismissed] = useState(false);
 
-  const allLessons = lessons ?? [];
-  const activeCount = allLessons.filter((l) => l.sceneCount === 0 || l.completedScenes < l.sceneCount).length;
-  const doneCount = allLessons.filter((l) => l.sceneCount > 0 && l.completedScenes >= l.sceneCount).length;
+  const ready = (lessons ?? []).filter((l) => l.state !== "planned");
+  const planned = (lessons ?? []).filter((l) => l.state === "planned");
+  const activeCount = ready.filter((l) => l.sceneCount === 0 || l.completedScenes < l.sceneCount).length;
+  const doneCount = ready.filter((l) => l.sceneCount > 0 && l.completedScenes >= l.sceneCount).length;
 
-  const rows = allLessons.filter((l) =>
+  const rows = ready.filter((l) =>
     filter === "all"
       ? true
       : filter === "active"
@@ -40,7 +44,7 @@ export function Library({
         : l.sceneCount > 0 && l.completedScenes >= l.sceneCount
   );
 
-  const latest = allLessons[0];
+  const latest = ready[0];
   const latestProgress =
     latest && latest.sceneCount > 0 ? Math.min(100, Math.round((latest.completedScenes / latest.sceneCount) * 100)) : 0;
   const latestDone = latest ? Math.min(latest.completedScenes, latest.sceneCount) : 0;
@@ -51,7 +55,7 @@ export function Library({
       ? `“Pick up at Scene ${Math.min(latestDone + 1, Math.max(latest.sceneCount, 1))}!”`
       : "“Ready when you are!”";
 
-  const showEmpty = !loading && (allLessons.length === 0 || previewEmpty);
+  const showEmpty = !loading && (ready.length === 0 && planned.length === 0) || previewEmpty;
 
   return (
     <main className="flex-1 p-gutter-lg pb-24 max-w-6xl mx-auto w-full flex flex-col gap-gutter-lg">
@@ -65,7 +69,7 @@ export function Library({
         </div>
 
         <div className="flex items-center gap-gutter-sm">
-          {allLessons.length > 0 && (
+          {ready.length > 0 && (
             <button
               type="button"
               onClick={() => setPreviewEmpty((p) => !p)}
@@ -89,6 +93,65 @@ export function Library({
 
       {loading && <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Loading your classrooms…</p>}
       {error && <p className="font-body text-body-md text-light-error dark:text-dark-error">{error}</p>}
+
+      {/* Classrooms that were planned but never finished building (engine was
+          interrupted mid-generation) — recoverable from the stored outline */}
+      {!loading && planned.length > 0 && (
+        <section
+          aria-label="Classrooms that never finished building"
+          className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-tertiary dark:border-dark-tertiary p-gutter-lg flex flex-col gap-gutter-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Unfinished classrooms
+              </h2>
+              <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">
+                These have a full saved lesson plan but their modules were never built — the engine stopped partway. Resume and the fox picks up exactly where it left off.
+              </p>
+            </div>
+            <span className="font-mono text-mono-sm text-light-tertiary dark:text-dark-tertiary tabular-nums">{planned.length} to resume</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+            {planned.map((l) => (
+              <article
+                key={l.id}
+                className="h-full rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-md"
+              >
+                <div className="flex flex-col gap-gutter-sm">
+                  <div className="flex items-center justify-between gap-gutter-sm">
+                    <span className="px-gutter-sm py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm">
+                      Never built
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      {l.moduleCount} modules planned
+                    </span>
+                  </div>
+                  <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface line-clamp-1">{l.title}</h3>
+                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
+                    {l.description || "The lesson plan is saved — only the modules are missing."}
+                  </p>
+                </div>
+                <footer className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {new Date(l.createdAt).toLocaleDateString()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onResumeBuild?.(l.id)}
+                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-transform duration-state-change active:scale-95"
+                  >
+                    <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                      play_arrow
+                    </span>
+                    <span className="font-label text-label-lg">Resume build</span>
+                  </button>
+                </footer>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Populated View */}
       {!loading && !showEmpty && (
@@ -169,7 +232,7 @@ export function Library({
               >
                 {(
                   [
-                    { id: "all", label: `All Rooms (${allLessons.length})` },
+                    { id: "all", label: `All Rooms (${ready.length})` },
                     { id: "active", label: `In Progress (${activeCount})` },
                     { id: "done", label: `Completed (${doneCount})` }
                   ] as const

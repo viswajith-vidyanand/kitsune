@@ -30,6 +30,19 @@ export async function handleGenerate(req: IncomingMessage, res: ServerResponse, 
     json(res, 400, { success: false, error: "outline with modules is required" });
     return;
   }
+  // resuming a stored outline: mark it so it stops showing as an unbuilt
+  // classroom while (and after) this build produces the real one
+  const stored = ctx.storage.lessons.get(body.outlineId) as
+    | { id: string; title: string; description: string; dsl?: { outline?: unknown } }
+    | undefined;
+  if (stored && stored.dsl?.outline && !(stored.dsl as { modules?: unknown }).modules) {
+    ctx.storage.lessons.add({
+      id: stored.id,
+      title: stored.title,
+      description: stored.description ?? "",
+      dsl: { outline: stored.dsl.outline, buildStarted: true }
+    });
+  }
   const jobId = body.jobId ?? `run_${body.outlineId.slice(4, 12)}`;
   ctx.storage.jobs.add(jobId, "classroom");
   const queued = initModules(

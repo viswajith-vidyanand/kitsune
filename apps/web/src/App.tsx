@@ -220,6 +220,17 @@ export function App() {
               onNew={() => go("intake")}
               activeJobId={jobId}
               onOpenNow={() => go("now")}
+              onResumeBuild={async (outlineId) => {
+                try {
+                  const stored = await engine.outline(outlineId);
+                  setOutlineId(stored.outlineId);
+                  const g = await engine.generate({ outlineId: stored.outlineId, outline: stored.outline });
+                  setJobId(g.jobId);
+                  go("now");
+                } catch (e) {
+                  console.error("resume failed", e);
+                }
+              }}
             />
           )}
 

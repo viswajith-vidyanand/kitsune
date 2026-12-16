@@ -20,6 +20,41 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Slider — the native thumb, themed. The fill and ticks come from the
+   component; this is only the part the browser draws for us. */
+.kitsune-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--color-fox);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.kitsune-range:hover::-webkit-slider-thumb,
+.kitsune-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
+}
+.kitsune-range:focus-visible {
+  outline: 2px solid var(--color-fox);
+  outline-offset: 4px;
+  border-radius: 9999px;
+}
+.kitsune-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid var(--color-fox);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+.kitsune-range:focus-visible::-moz-range-thumb {
+  transform: scale(1.12);
+}
+
 /* App shell (Kitsune design: 40px titlebar over a 224px rail + content) */
 .app-grid {
   display: grid;
