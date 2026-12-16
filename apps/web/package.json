@@ -16,7 +16,6 @@
     "@openmaic/renderer": "0.2.7",
     "@tauri-apps/api": "^2.13.0",
     "echarts": "^6",
-    "motion": "^12",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "shiki": "^3"

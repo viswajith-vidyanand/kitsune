@@ -2,7 +2,7 @@
  * Library — ported 1:1 from the owner's library mockup:
  * Continue Where You Left Off hero (with fox + typewriter bubble + progress bar),
  * segmented pill filter tabs, classroom cards grid with hover lift & action footer,
- * 3-step loop Empty State (plus Preview Empty State toggle), and Live Toast.
+ * 3-step loop Empty State, and Live Toast.
  */
 import { useState } from "react";
 import { engine } from "../api/engine";
@@ -28,7 +28,6 @@ export function Library({
   const teacher = useTeacherEvents();
   const teacherState = eventToState(teacher);
   const [filter, setFilter] = useState<"all" | "active" | "done">("all");
-  const [previewEmpty, setPreviewEmpty] = useState(false);
   const [toastDismissed, setToastDismissed] = useState(false);
 
   const ready = (lessons ?? []).filter((l) => l.state !== "planned");
@@ -55,7 +54,7 @@ export function Library({
       ? `“Pick up at Scene ${Math.min(latestDone + 1, Math.max(latest.sceneCount, 1))}!”`
       : "“Ready when you are!”";
 
-  const showEmpty = !loading && (ready.length === 0 && planned.length === 0) || previewEmpty;
+  const showEmpty = !loading && (ready.length === 0 && planned.length === 0);
 
   return (
     <main className="flex-1 p-gutter-lg pb-24 max-w-6xl mx-auto w-full flex flex-col gap-gutter-lg">
@@ -69,15 +68,6 @@ export function Library({
         </div>
 
         <div className="flex items-center gap-gutter-sm">
-          {ready.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setPreviewEmpty((p) => !p)}
-              className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform duration-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container active:scale-95"
-            >
-              <span className="font-label text-label-lg">{previewEmpty ? "Show Classrooms" : "Preview Empty State"}</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={onNew}
