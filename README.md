@@ -36,6 +36,7 @@ A 15-scene lesson:            ≈ 11 minutes
 ## What it does
 
 - **📚 Classrooms from your material** — PDFs, slides, notes, YouTube links, web pages. Module 1 builds first so class begins in minutes; the rest follow in the background.
+- **🎒 A demo session, built in** — a fresh install opens on a real classroom so you can see what a lesson feels like before building your own. Delete it whenever.
 - **🦊 A teacher that notices you** — every answer captures *why* you thought that, so a wrong answer repairs the exact spot that broke instead of re-explaining everything.
 - **🧠 Spaced recall** — cards seeded from the questions you were already asked, scheduled by a deterministic SM-2 engine. No model call to remember you.
 - **🕸️ A knowledge map, drawn** — every scene you've answered, with amber nodes where understanding still needs repair.
@@ -86,7 +87,7 @@ node apps/desktop/binaries/tools/llama-server.exe \
 pnpm --filter desktop tauri dev
 ```
 
-`pnpm check` is the gate — 72 engine tests, 5 Rust tests, typechecks on both sides.
+`pnpm check` is the gate — 83 engine tests, 9 Rust tests, typechecks on both sides, and a production web build.
 
 ## Stack
 
