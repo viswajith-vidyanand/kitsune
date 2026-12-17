@@ -67,6 +67,35 @@ export function toSceneOutline(module: { id: string; title: string; summary: str
   } as SceneOutline;
 }
 
+/** Does a question carry an answer key at all? */
+function hasAnswerKey(q: unknown): boolean {
+  const a = (q as { answer?: unknown } | undefined)?.answer;
+  if (Array.isArray(a)) return a.length > 0;
+  if (typeof a === "string") return a.trim().length > 0;
+  return a != null && a !== "";
+}
+
+/**
+ * Drop quiz questions the model emitted without an answer key.
+ *
+ * The grader treats "no expected answer" as never correct
+ * (`expected.length > 0 && …` in gradeQuestion), so such a question is
+ * permanently unanswerable — the learner gets a wrong verdict no matter what
+ * they type, and it is flagged for review instead. The local model emits one
+ * occasionally; a quiz left with nothing gradeable fails the scene, which the
+ * teacher reports honestly rather than shipping a broken check.
+ */
+export function sanitizeQuiz(scene: unknown): { scene: unknown; dropped: number } {
+  const s = scene as { type?: string; content?: { questions?: unknown[] } } | undefined;
+  if (s?.type !== "quiz" || !Array.isArray(s.content?.questions)) {
+    return { scene, dropped: 0 };
+  }
+  const kept = s.content.questions.filter(hasAnswerKey);
+  const dropped = s.content.questions.length - kept.length;
+  s.content.questions = kept;
+  return { scene: s, dropped };
+}
+
 /** Build one module's scenes, serially, preserving partial progress. */
 export async function buildModule(
   module: { id: string; title: string; summary: string; scenes: SceneSpec[] },
@@ -126,10 +155,20 @@ export async function buildModule(
       const content = await generateSceneContent(outline, aiCall, contentOptions);
       if (!content) throw new Error("model returned no scene content");
       const actions = await generateSceneActions(outline, content, aiCall, contentOptions);
-      const scene = buildCompleteScene(outline, content, actions ?? [], stageId, {
+      const assembled = buildCompleteScene(outline, content, actions ?? [], stageId, {
         sceneId: `${module.id}-scene-${i + 1}`
       });
-      if (!scene) throw new Error("scene assembly rejected the content");
+      if (!assembled) throw new Error("scene assembly rejected the content");
+      const { scene, dropped } = sanitizeQuiz(assembled);
+      // nothing gradeable left → this scene is broken, not partially built
+      const built = scene as { type?: string; content?: { questions?: unknown[] } };
+      if (built.type === "quiz" && (built.content?.questions ?? []).length === 0) {
+        throw new Error(
+          dropped > 0
+            ? `every quiz question arrived without an answer key (${dropped} dropped)`
+            : "quiz arrived with no questions"
+        );
+      }
       scenes.push({ spec, index: i, scene });
       opts.onEvent?.({ type: "scene:done", index: i, title: spec.title });
     } catch (err) {

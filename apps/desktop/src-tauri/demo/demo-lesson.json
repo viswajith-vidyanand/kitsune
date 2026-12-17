@@ -1,0 +1,525 @@
+{
+  "id": "les_demo_vibecode",
+  "outlineId": "out_demo_vibecode",
+  "title": "Vibecoding Core Loop & Verification",
+  "description": "A sample session that ships with Kitsune. Learn the core loop of vibecoding, the failure modes to avoid, and why verification is the whole job. Delete it any time — building your own classroom replaces it.",
+  "dsl": {
+    "outline": {
+      "title": "Vibecoding Core Loop & Verification",
+      "description": "A hands-on module teaching the describe-run-review-commit loop, failure modes, and verification as the foundation of vibecoding. Focus on practical application and error prevention.",
+      "modules": [
+        {
+          "id": "module1",
+          "title": "The Vibecoding Loop & Verification",
+          "summary": "Master the describe-run-review-commit cycle, identify failure modes, and understand why verification is critical. Practice applying the loop to real scenarios.",
+          "scenes": [
+            {
+              "type": "slide",
+              "title": "The Core Vibecoding Loop",
+              "teaches": "Explain the describe-run-review-commit loop: describe the outcome, let the agent explore, review diffs, run gates, and commit verified changes."
+            },
+            {
+              "type": "slide",
+              "title": "Worked Example: Fixing a Broken Feature",
+              "teaches": "Walk through a scenario where the agent generates code, the reviewer checks diffs, runs tests, and commits a verified fix."
+            },
+            {
+              "type": "interactive",
+              "title": "Guided Vibecoding Practice",
+              "teaches": "Apply the loop step-by-step to a task (e.g., adding PDF support), with prompts to review diffs, run gates, and commit safely."
+            },
+            {
+              "type": "quiz",
+              "title": "Loop & Failure Mode Check",
+              "teaches": "Identify failure modes (e.g., silent scope drift, hallucinated APIs) and explain why verification is the only proof of correctness."
+            }
+          ]
+        }
+      ]
+    },
+    "modules": [
+      {
+        "id": "module1",
+        "title": "The Vibecoding Loop & Verification",
+        "summary": "Master the describe-run-review-commit cycle, identify failure modes, and understand why verification is critical. Practice applying the loop to real scenarios.",
+        "scenes": [
+          {
+            "id": "module1-scene-1",
+            "outlineId": "module1-s1",
+            "stageId": "module1",
+            "type": "slide",
+            "title": "The Core Vibecoding Loop",
+            "order": 0,
+            "content": {
+              "type": "slide",
+              "canvas": {
+                "id": "5Li08YW3Q1M8pcKgy-LUe",
+                "viewportSize": 1000,
+                "viewportRatio": 0.5625,
+                "theme": {
+                  "backgroundColor": "#ffffff",
+                  "themeColors": [
+                    "#5b9bd5",
+                    "#ed7d31",
+                    "#a5a5a5",
+                    "#ffc000",
+                    "#4472c4"
+                  ],
+                  "fontColor": "#333333",
+                  "fontName": "Microsoft YaHei",
+                  "outline": {
+                    "color": "#d14424",
+                    "width": 2,
+                    "style": "solid"
+                  },
+                  "shadow": {
+                    "h": 0,
+                    "v": 0,
+                    "blur": 10,
+                    "color": "#000000"
+                  }
+                },
+                "elements": [
+                  {
+                    "id": "text_L30fYPbc",
+                    "type": "text",
+                    "left": 60,
+                    "top": 50,
+                    "width": 880,
+                    "height": 76,
+                    "content": "<p style=\"font-size:32px;\"><strong>The Core Vibecoding Loop</strong></p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  },
+                  {
+                    "id": "text_sF812BMt",
+                    "type": "text",
+                    "left": 60,
+                    "top": 161,
+                    "width": 880,
+                    "height": 292,
+                    "content": "<p style=\"font-size:18px;\">• Describe the outcome</p><p style=\"font-size:18px;\">• Let the agent explore</p><p style=\"font-size:18px;\">• Review diffs</p><p style=\"font-size:18px;\">• Run gates</p><p style=\"font-size:18px;\">• Commit verified changes</p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  }
+                ],
+                "background": {
+                  "type": "solid",
+                  "color": "#ffffff"
+                }
+              }
+            },
+            "actions": [
+              {
+                "id": "action_n8BN-ub4",
+                "type": "spotlight",
+                "elementId": "text_L30fYPbc"
+              },
+              {
+                "id": "action_YVNYsQDt",
+                "type": "speech",
+                "text": "Welcome to the Core Vibecoding Loop. Let's explore how this process works step by step."
+              },
+              {
+                "id": "action_OjdvD44k",
+                "type": "spotlight",
+                "elementId": "text_sF812BMt"
+              },
+              {
+                "id": "action_CqtkpNr5",
+                "type": "speech",
+                "text": "The describe-run-review-commit loop consists of five key steps: first, describe the outcome clearly. Next, let the agent explore and generate potential solutions. Then, review the diffs to ensure accuracy. After that, run the gates to validate the changes. Finally, commit the verified changes to the system. Let's go through each step in detail."
+              }
+            ],
+            "createdAt": 1797537748895,
+            "updatedAt": 1797537748895,
+            "spec": {
+              "type": "slide",
+              "title": "The Core Vibecoding Loop",
+              "teaches": "Explain the describe-run-review-commit loop: describe the outcome, let the agent explore, review diffs, run gates, and commit verified changes."
+            }
+          },
+          {
+            "id": "module1-scene-2",
+            "outlineId": "module1-s2",
+            "stageId": "module1",
+            "type": "slide",
+            "title": "Worked Example: Fixing a Broken Feature",
+            "order": 1,
+            "content": {
+              "type": "slide",
+              "canvas": {
+                "id": "-2X-YGT1rlUb4aunxTKT1",
+                "viewportSize": 1000,
+                "viewportRatio": 0.5625,
+                "theme": {
+                  "backgroundColor": "#ffffff",
+                  "themeColors": [
+                    "#5b9bd5",
+                    "#ed7d31",
+                    "#a5a5a5",
+                    "#ffc000",
+                    "#4472c4"
+                  ],
+                  "fontColor": "#333333",
+                  "fontName": "Microsoft YaHei",
+                  "outline": {
+                    "color": "#d14424",
+                    "width": 2,
+                    "style": "solid"
+                  },
+                  "shadow": {
+                    "h": 0,
+                    "v": 0,
+                    "blur": 10,
+                    "color": "#000000"
+                  }
+                },
+                "elements": [
+                  {
+                    "id": "text_MkKWFzpk",
+                    "type": "text",
+                    "left": 60,
+                    "top": 50,
+                    "width": 880,
+                    "height": 76,
+                    "content": "<p style=\"font-size:32px;\"><strong>Worked Example: Fixing a Broken Feature</strong></p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  },
+                  {
+                    "id": "shape_RVoX2Sfd",
+                    "type": "shape",
+                    "left": 70,
+                    "top": 134,
+                    "width": 860,
+                    "height": 3,
+                    "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+                    "viewBox": [
+                      1,
+                      1
+                    ],
+                    "fill": "#5b9bd5",
+                    "fixedRatio": false,
+                    "rotate": 0
+                  },
+                  {
+                    "id": "shape_n4hXgpYo",
+                    "type": "shape",
+                    "left": 100,
+                    "top": 285,
+                    "width": 800,
+                    "height": 1,
+                    "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+                    "viewBox": [
+                      1,
+                      1
+                    ],
+                    "fill": "#cccccc",
+                    "fixedRatio": false,
+                    "rotate": 0
+                  },
+                  {
+                    "id": "text_6hmcGn1o",
+                    "type": "text",
+                    "left": 60,
+                    "top": 180,
+                    "width": 880,
+                    "height": 103,
+                    "content": "<p style=\"font-size:18px;\">• Agent generates code for the broken feature</p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  },
+                  {
+                    "id": "text_pVXTU9t0",
+                    "type": "text",
+                    "left": 60,
+                    "top": 303,
+                    "width": 880,
+                    "height": 103,
+                    "content": "<p style=\"font-size:18px;\">• Reviewer checks diffs and approves changes</p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  },
+                  {
+                    "id": "text_vMXhuof-",
+                    "type": "text",
+                    "left": 60,
+                    "top": 426,
+                    "width": 880,
+                    "height": 103,
+                    "content": "<p style=\"font-size:18px;\">• Tests run successfully and fix is committed</p>",
+                    "defaultFontName": "Microsoft YaHei",
+                    "defaultColor": "#333333",
+                    "rotate": 0
+                  }
+                ],
+                "background": {
+                  "type": "solid",
+                  "color": "#ffffff"
+                }
+              }
+            },
+            "actions": [
+              {
+                "id": "action_83DUSz6T",
+                "type": "spotlight",
+                "elementId": "text_MkKWFzpk"
+              },
+              {
+                "id": "action_Ef2cyb0W",
+                "type": "speech",
+                "text": "Let's walk through this worked example of fixing a broken feature. First, the agent generates code to address the issue."
+              },
+              {
+                "id": "action_lBBfdpKL",
+                "type": "spotlight",
+                "elementId": "text_6hmcGn1o"
+              },
+              {
+                "id": "action_q1aS7Ejp",
+                "type": "speech",
+                "text": "The agent creates code for the broken feature, which is then reviewed by a human reviewer."
+              },
+              {
+                "id": "action_gAhEqHPk",
+                "type": "spotlight",
+                "elementId": "text_pVXTU9t0"
+              },
+              {
+                "id": "action_Oy_vNzJF",
+                "type": "speech",
+                "text": "The reviewer checks the code changes, approves them, and ensures they meet quality standards."
+              },
+              {
+                "id": "action_696I-HSr",
+                "type": "spotlight",
+                "elementId": "text_vMXhuof-"
+              },
+              {
+                "id": "action_An2MxPZl",
+                "type": "speech",
+                "text": "Finally, automated tests run successfully, confirming the fix is valid and the code is committed."
+              }
+            ],
+            "createdAt": 1797537909713,
+            "updatedAt": 1797537909713,
+            "spec": {
+              "type": "slide",
+              "title": "Worked Example: Fixing a Broken Feature",
+              "teaches": "Walk through a scenario where the agent generates code, the reviewer checks diffs, runs tests, and commits a verified fix."
+            }
+          },
+          {
+            "id": "module1-scene-3",
+            "outlineId": "module1-s3",
+            "stageId": "module1",
+            "type": "interactive",
+            "title": "Guided Vibecoding Practice",
+            "order": 2,
+            "content": {
+              "type": "interactive",
+              "url": "",
+              "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Guided Vibecoding Practice</title>\n  <style>\n    [hidden]:not([hidden=\"until-found\"]) { display: none !important; }\n    body {\n      margin: 0;\n      font-family: sans-serif;\n      background: #f5f5f5;\n    }\n    #stage {\n      position: relative;\n      flex: 1 1 auto;\n      min-width: 0;\n      height: clamp(260px, 60vh, 640px);\n    }\n    #canvas {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      display: block;\n      background: #ffffff;\n      border: 2px solid #ccc;\n    }\n    #canvas-error {\n      position: absolute;\n      inset: 0;\n      display: grid;\n      place-items: center;\n      background: rgba(255, 255, 255, 0.95);\n      padding: 20px;\n      border: 2px solid #ff4444;\n    }\n    #controls {\n      width: 100%;\n      max-h: 40vh;\n      overflow-y: auto;\n      padding: 16px;\n      background: #ffffff;\n      border-bottom: 1px solid #ddd;\n    }\n    .slider-container {\n      display: flex;\n      align-items: center;\n      gap: 12px;\n      margin: 16px 0;\n    }\n    .slider {\n      flex: 1;\n    }\n    .slider-label {\n      font-weight: bold;\n    }\n    .preset-btn {\n      padding: 12px 20px;\n      margin: 8px 0;\n      font-size: 16px;\n      background: #4f46e5;\n      color: white;\n      border: none;\n      border-radius: 8px;\n      cursor: pointer;\n      transition: background 0.2s;\n    }\n    .preset-btn:hover {\n      background: #3730a3;\n    }\n    .main-btn {\n      width: 100%;\n      padding: 16px;\n      font-size: 18px;\n      background: #1e40af;\n      color: white;\n      border: none;\n      border-radius: 8px;\n      cursor: pointer;\n      transition: background 0.2s;\n    }\n    .main-btn:hover {\n      background: #15348e;\n    }\n    .readout {\n      margin: 16px 0;\n      font-size: 16px;\n      color: #333;\n    }\n    @media (min-width: 768px) {\n      #stage {\n        height: auto;\n        align-self: stretch;\n      }\n    }\n    @keyframes pulse-highlight {\n      0%, 100% { outline-color: rgba(139, 92, 246, 0.8); }\n      50% { outline-color: rgba(139, 92, 246, 0.4); }\n    }\n    @keyframes fadeIn {\n      from { opacity: 0; transform: translateY(10px); }\n      to { opacity: 1; transform: translateY(0); }\n    }\n    .teacher-annotation {\n      position: fixed;\n      top: 10px;\n      left: 10px;\n      background: rgba(139, 92, 246, 0.95);\n      color: white;\n      padding: 8px 12px;\n      border-radius: 8px;\n      font-size: 14px;\n      z-index: 1000;\n      animation: fadeIn 0.3s;\n    }\n  </style>\n</head>\n<body class=\"flex flex-col min-h-screen md:flex-row\">\n  <div id=\"controls\">\n    <div class=\"slider-container\">\n      <div class=\"slider-label\">Current Step</div>\n      <input type=\"range\" class=\"slider\" id=\"step-slider\" min=\"1\" max=\"10\" value=\"5\" />\n      <div class=\"readout\" id=\"step-display\">Step: 5</div>\n    </div>\n    <button class=\"preset-btn\" onclick=\"applyPreset('start')\">Start New Task</button>\n    <button class=\"preset-btn\" onclick=\"applyPreset('reset')\">Reset Progress</button>\n    <button class=\"main-btn\" id=\"main-btn\" onclick=\"toggleSimulation()\">启动</button>\n    <button class=\"main-btn\" id=\"reset-btn\" onclick=\"resetSimulation()\">重新开始</button>\n  </div>\n  <div id=\"stage\">\n    <canvas id=\"canvas\"></canvas>\n    <div id=\"canvas-error\" hidden>\n      <p>Canvas not available. Please try another browser.</p>\n    </div>\n  </div>\n  <script type=\"application/json\" id=\"widget-config\">\n    {\n      \"type\": \"simulation\",\n      \"concept\": \"guided_vibecoding_practice\",\n      \"description\": \"Practice guided coding steps with visual feedback and progress tracking\",\n      \"variables\": [\n        { \"name\": \"step\", \"label\": \"Current Step\", \"min\": 1, \"max\": 10, \"default\": 5, \"unit\": \"step\" }\n      ],\n      \"presets\": [\n        { \"name\": \"Start New Task\", \"variables\": { \"step\": 1 } },\n        { \"name\": \"Reset Progress\", \"variables\": { \"step\": 1 } }\n      ]\n    }\n  </script>\n  <script>\n    const stage = document.getElementById('stage');\n    const canvas = document.getElementById('canvas');\n    const ctx = canvas.getContext('2d');\n    const stepSlider = document.getElementById('step-slider');\n    const stepDisplay = document.getElementById('step-display');\n    const mainBtn = document.getElementById('main-btn');\n    const resetBtn = document.getElementById('reset-btn');\n    const canvasError = document.getElementById('canvas-error');\n\n    let state = { running: false, paused: false, ended: false, step: 5 };\n    let frameId = null;\n    let lastFrameTime = null;\n\n    function resizeCanvas() {\n      const dpr = window.devicePixelRatio || 1;\n      const width = Math.round(stage.clientWidth * dpr);\n      const height = Math.round(stage.clientHeight * dpr);\n      if (canvas.width === width && canvas.height === height) return;\n      canvas.width = width;\n      canvas.height = height;\n      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n      draw();\n    }\n\n    function draw() {\n      if (!ctx) return;\n      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);\n      ctx.fillStyle = '#ffffff';\n      ctx.fillRect(0, 0, stage.clientWidth, stage.clientHeight);\n      ctx.strokeStyle = '#ccc';\n      ctx.lineWidth = 1;\n      ctx.beginPath();\n      ctx.moveTo(0, stage.clientHeight * 0.2);\n      ctx.lineTo(stage.clientWidth, stage.clientHeight * 0.2);\n      ctx.moveTo(0, stage.clientHeight * 0.8);\n      ctx.lineTo(stage.clientWidth, stage.clientHeight * 0.8);\n      ctx.stroke();\n      ctx.fillStyle = '#4f46e5';\n      ctx.fillRect(0, stage.clientHeight * 0.2, stage.clientWidth * (state.step / 10), stage.clientHeight * 0.05);\n    }\n\n    function updateReadouts() {\n      stepDisplay.textContent = `Step: ${state.step}`;\n    }\n\n    function render() {\n      updateReadouts();\n      draw();\n      mainBtn.textContent = state.ended ? '重新开始' : state.running ? '暂停' : state.paused ? '继续' : '启动';\n    }\n\n    function toggleSimulation() {\n      if (state.ended) {\n        resetSimulation();\n      } else if (state.running) {\n        pauseSimulation();\n      } else {\n        startSimulation();\n      }\n    }\n\n    function startSimulation() {\n      state.running = true;\n      state.paused = false;\n      lastFrameTime = null;\n      render();\n      frameId = requestAnimationFrame(step);\n    }\n\n    function pauseSimulation() {\n      state.running = false;\n      state.paused = true;\n      cancelAnimationFrame(frameId);\n      render();\n    }\n\n    function step(now) {\n      const dt = lastFrameTime === null ? 0 : Math.min((now - lastFrameTime) / 1000, 0.05);\n      lastFrameTime = now;\n      state.step = Math.min(10, Math.max(1, state.step + dt * 2));\n      if (state.step >= 10) {\n        state.ended = true;\n        render();\n        return;\n      }\n      render();\n      frameId = requestAnimationFrame(step);\n    }\n\n    function resetSimulation() {\n      cancelAnimationFrame(frameId);\n      state = { running: false, paused: false, ended: false, step: 5 };\n      render();\n    }\n\n    function applyPreset(name) {\n      if (name === 'start') {\n        state = { running: false, paused: false, ended: false, step: 1 };\n      } else if (name === 'reset') {\n        state = { running: false, paused: false, ended: false, step: 1 };\n      }\n      render();\n    }\n\n    if (ctx) {\n      new ResizeObserver(resizeCanvas).observe(stage);\n    } else {\n      canvasError.removeAttribute('hidden');\n    }\n\n    resizeCanvas();\n    render();\n\n    stepSlider.addEventListener('input', () => {\n      state.step = parseInt(stepSlider.value);\n      render();\n    });\n\n    document.addEventListener('keydown', (e) => {\n      if (e.code === 'Space') toggleSimulation();\n      if (e.code === 'KeyR') resetSimulation();\n    });\n\n    window.addEventListener('message', function(event) {\n      const { type, target, state: newState, content } = event.data;\n\n      switch (type) {\n        case 'SET_WIDGET_STATE':\n          if (newState) {\n            Object.entries(newState).forEach(([key, value]) => {\n              const slider = document.getElementById(key + '-slider') || document.querySelector('[data-var=\"' + key + '\"]');\n              if (slider) {\n                slider.value = value;\n                slider.dispatchEvent(new Event('input', { bubbles: true }));\n              }\n            });\n          }\n          break;\n        case 'HIGHLIGHT_ELEMENT':\n          const highlightEl = document.querySelector(target);\n          if (highlightEl) {\n            highlightEl.style.outline = '3px solid rgba(139, 92, 246, 0.8)';\n            highlightEl.style.outlineOffset = '4px';\n            highlightEl.style.animation = 'pulse-highlight 2s infinite';\n            setTimeout(() => {\n              highlightEl.style.outline = '';\n              highlightEl.style.animation = '';\n            }, 3000);\n          }\n          break;\n        case 'ANNOTATE_ELEMENT':\n          const annotateEl = document.querySelector(target);\n          if (annotateEl && content) {\n            const rect = annotateEl.getBoundingClientRect();\n            const tooltip = document.createElement('div');\n            tooltip.className = 'teacher-annotation';\n            tooltip.style.cssText = 'position:fixed; top:' + (rect.top - 40) + 'px; left:' + rect.left + 'px; background:rgba(139,92,246,0.95); color:white; padding:8px 12px; border-radius:8px; font-size:14px; z-index:1000; animation:fadeIn 0.3s;';\n            tooltip.textContent = content;\n            document.body.appendChild(tooltip);\n            setTimeout(() => tooltip.remove(), 4000);\n          }\n          break;\n        case 'REVEAL_ELEMENT':\n          const revealEl = document.querySelector(target);\n          if (revealEl) {\n            revealEl.removeAttribute('hidden');\n            revealEl.classList.remove('hidden');\n            revealEl.style.display = '';\n            revealEl.style.opacity = '1';\n          }\n          break;\n      }\n    });\n\n    (() => {\n      if (document.getElementById('maic-widget-action-styles')) return;\n      const style = document.createElement('style');\n      style.id = 'maic-widget-action-styles';\n      style.textContent = '@keyframes pulse-highlight { 0%, 100% { outline-color: rgba(139, 92, 246, 0.8); } 50% { outline-color: rgba(139, 92, 246, 0.4); } } @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }';\n      document.head.appendChild(style);\n    })();\n  </script>\n</body>\n</html>",
+              "widgetType": "simulation",
+              "widgetConfig": {
+                "type": "simulation",
+                "concept": "guided_vibecoding_practice",
+                "description": "Practice guided coding steps with visual feedback and progress tracking",
+                "variables": [
+                  {
+                    "name": "step",
+                    "label": "Current Step",
+                    "min": 1,
+                    "max": 10,
+                    "default": 5,
+                    "unit": "step"
+                  }
+                ],
+                "presets": [
+                  {
+                    "name": "Start New Task",
+                    "variables": {
+                      "step": 1
+                    }
+                  },
+                  {
+                    "name": "Reset Progress",
+                    "variables": {
+                      "step": 1
+                    }
+                  }
+                ]
+              }
+            },
+            "actions": [
+              {
+                "id": "action_rMRFfRX-",
+                "type": "speech",
+                "text": "Let's walk through the guided coding process step by step. Start by reviewing the initial task setup."
+              },
+              {
+                "id": "action_XvPNHRut",
+                "type": "widget_highlight",
+                "target": "#step-slider",
+                "content": "Adjust this slider to navigate through the coding steps."
+              },
+              {
+                "id": "action_IZCojKal",
+                "type": "widget_setState",
+                "state": {
+                  "step": 1
+                },
+                "content": "The process begins at step 1 - let's start here."
+              },
+              {
+                "id": "action_fZVM81M9",
+                "type": "widget_annotation",
+                "target": "#step-display",
+                "content": "This readout shows your current progress in the coding workflow."
+              },
+              {
+                "id": "action_W_0zoY3Z",
+                "type": "widget_reveal",
+                "target": "#reset-btn",
+                "content": "Use this to restart the task at any time."
+              },
+              {
+                "id": "action_0m1e0W2K",
+                "type": "speech",
+                "text": "Now, let's proceed to the first coding step and review the changes."
+              }
+            ],
+            "createdAt": 1797538171783,
+            "updatedAt": 1797538171783,
+            "spec": {
+              "type": "interactive",
+              "title": "Guided Vibecoding Practice",
+              "teaches": "Apply the loop step-by-step to a task (e.g., adding PDF support), with prompts to review diffs, run gates, and commit safely."
+            }
+          },
+          {
+            "id": "module1-scene-4",
+            "outlineId": "module1-s4",
+            "stageId": "module1",
+            "type": "quiz",
+            "title": "Loop & Failure Mode Check",
+            "order": 3,
+            "content": {
+              "type": "quiz",
+              "questions": [
+                {
+                  "id": "q1",
+                  "type": "single",
+                  "question": "Which of these is a failure mode specific to vibecoding?",
+                  "options": [
+                    {
+                      "value": "A",
+                      "label": "The agent quietly changes things you never asked about"
+                    },
+                    {
+                      "value": "B",
+                      "label": "A syntax error in the code"
+                    },
+                    {
+                      "value": "C",
+                      "label": "The CPU overheating under load"
+                    },
+                    {
+                      "value": "D",
+                      "label": "A typo in a filename"
+                    }
+                  ],
+                  "answer": [
+                    "A"
+                  ],
+                  "analysis": "A is silent scope drift: the agent bundles unrelated changes into one diff, so the review step no longer covers what actually shipped. B, C and D are ordinary engineering problems that any coding method has.",
+                  "points": 15,
+                  "hasAnswer": true
+                },
+                {
+                  "id": "q2",
+                  "type": "single",
+                  "question": "What is the correct order of the vibecoding loop?",
+                  "options": [
+                    {
+                      "value": "A",
+                      "label": "Commit, then describe, then run, then review"
+                    },
+                    {
+                      "value": "B",
+                      "label": "Describe, run, review, commit"
+                    },
+                    {
+                      "value": "C",
+                      "label": "Review, describe, commit, run"
+                    },
+                    {
+                      "value": "D",
+                      "label": "Run, commit, review, describe"
+                    }
+                  ],
+                  "answer": [
+                    "B"
+                  ],
+                  "analysis": "Describe the outcome first so the agent knows the goal, run the gate to see whether it built it, review the diff as evidence, and only commit once the gate is green. Committing before running means committing a claim instead of a fact.",
+                  "points": 15,
+                  "hasAnswer": true
+                },
+                {
+                  "id": "q3",
+                  "type": "single",
+                  "question": "An agent says 'it should work now' but you have not run anything. What is the honest conclusion?",
+                  "options": [
+                    {
+                      "value": "A",
+                      "label": "It probably works — the agent is usually reliable"
+                    },
+                    {
+                      "value": "B",
+                      "label": "It is unverified, so treat it as broken until the gate is green"
+                    },
+                    {
+                      "value": "C",
+                      "label": "The tests will pass on the next attempt"
+                    },
+                    {
+                      "value": "D",
+                      "label": "Ask the agent to confirm again before running the tests"
+                    }
+                  ],
+                  "answer": [
+                    "B"
+                  ],
+                  "analysis": "Verification is the whole job: a diff you have not executed is a claim, not evidence. The point of a gate is to turn 'done' into a measured fact, which is why every cycle ends with running it.",
+                  "points": 20,
+                  "hasAnswer": true
+                }
+              ]
+            },
+            "actions": [
+              {
+                "id": "action_dWXI4bBW",
+                "type": "speech",
+                "text": "Let's test your understanding of loop failure modes and verification in software development. Take your time to work through each question independently — I'll be here after you submit to review any areas that need clarification."
+              }
+            ],
+            "createdAt": 1797538361256,
+            "updatedAt": 1797538361256,
+            "spec": {
+              "type": "quiz",
+              "title": "Loop & Failure Mode Check",
+              "teaches": "Identify failure modes (e.g., silent scope drift, hallucinated APIs) and explain why verification is the only proof of correctness."
+            }
+          }
+        ]
+      }
+    ],
+    "failures": []
+  }
+}

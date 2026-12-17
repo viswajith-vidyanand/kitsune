@@ -45,7 +45,11 @@ export function loadConfig(env = process.env): EngineConfig {
     modelBaseUrl: env.LEARNSMITH_MODEL_BASE_URL ?? "http://127.0.0.1:8080/v1",
     modelName: env.LEARNSMITH_MODEL_NAME ?? "qwen3-8b-q4_k_m",
     contextLen: Number(env.LEARNSMITH_MODEL_CONTEXT ?? 16384),
-    requestTimeoutMs: Number(env.LEARNSMITH_MODEL_TIMEOUT_MS ?? 300_000),
+    // 10 minutes, not 5: the biggest scene type (an interactive, which emits a
+    // large JSON spec) exceeded the old 300 s cap on this machine's 6 GB GPU and
+    // lost a scene mid-build — the teacher reports the loss but the scene is
+    // gone. A genuine hang is still caught; slow legitimate work is not.
+    requestTimeoutMs: Number(env.LEARNSMITH_MODEL_TIMEOUT_MS ?? 600_000),
     activeProviderId: "local-llama",
     ...(env.LEARNSMITH_MODEL_API_KEY ? { apiKey: env.LEARNSMITH_MODEL_API_KEY } : {})
   };
@@ -115,7 +119,7 @@ export function providerConfig(reg: ProviderRegistry, id: string): EngineConfig 
     modelBaseUrl: p.baseUrl,
     modelName: (reg.slots.chat === id && reg.activeModel ? reg.activeModel : p.models[0]) ?? "",
     contextLen: reg.contextLen ?? Number(process.env.LEARNSMITH_MODEL_CONTEXT ?? 16384),
-    requestTimeoutMs: Number(process.env.LEARNSMITH_MODEL_TIMEOUT_MS ?? 300_000),
+    requestTimeoutMs: Number(process.env.LEARNSMITH_MODEL_TIMEOUT_MS ?? 600_000),
     apiKey: p.apiKey,
     activeProviderId: p.id
   };

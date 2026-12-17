@@ -27,6 +27,10 @@ fn main() {
             if swept > 0 {
                 eprintln!("[boot] swept {swept} orphaned job(s) from a previous run");
             }
+            // a fresh install starts with the bundled demo classroom in the Library
+            if db.seed_demo_if_empty().map_err(|e| e.to_string())? {
+                eprintln!("[boot] seeded the demo classroom for this first run");
+            }
             app.manage(db);
 
             // the installed app brings its own model server + engine

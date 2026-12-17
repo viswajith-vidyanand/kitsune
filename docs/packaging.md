@@ -48,7 +48,16 @@ and the teacher explains the model is missing — it never fakes generation.
    `LEARNSMITH_DB` = the SAME `%APPDATA%/dev.kitsune.app/kitsune.sqlite` the Rust
    core opens (one DB, two runtimes — never AppLocalData), port 8781.
 3. Watches both ports for up to 240 s and logs honest readiness.
-4. Kills both on exit (state Drop + window close).
+4. Kills both on exit. This happens from `RunEvent::Exit`, NOT from `Drop`: on
+   Windows tao closes via `std::process::exit`, which never unwinds, so
+   `Drop for Sidecars` would never run and llama-server would leak on every
+   close (it then holds port 8080 hostage until reboot). `Drop` stays only as a
+   backstop for non-normal exits. If a healthy llama-server is already
+   answering on 8080 the supervisor ADOPTS it instead of spawning a second copy.
+5. A supervisor thread reaps a sidecar that dies AFTER boot (crash, OOM, port
+   taken): it logs it, emits a `sidecar-died` event so the UI can go honest, and
+   sweeps jobs that could never finish. The readiness watcher is one-shot and
+   covers only the boot path.
 
 Logs: `%LOCALAPPDATA%\dev.kitsune.app\logs\{llama-server,engine}.log`.
 

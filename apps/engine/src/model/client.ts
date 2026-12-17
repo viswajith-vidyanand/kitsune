@@ -49,10 +49,10 @@ export async function chatCompletion(
   // without an RST, this await never settles, the module stays "preparing", the
   // job polls "running" forever, and the event loop is blocked. The configured
   // timeout used to be dead config — every OTHER network call in the engine has
-  // one, but not the generation path, which is the one that runs for ~3 minutes.
+  // one, but not the generation path. The fallback below only applies if a caller
+  // constructs a config without one (tests); production uses config.ts's 10 min.
   const timeout = cfg.requestTimeoutMs && cfg.requestTimeoutMs > 0 ? cfg.requestTimeoutMs : 15 * 60_000;
-  const signal =
-    opts.signal ?? AbortSignal.timeout(timeout);
+  const signal = opts.signal ?? AbortSignal.timeout(timeout);
   const res = await doFetch(`${cfg.modelBaseUrl}/chat/completions`, {
     method: "POST",
     headers: {

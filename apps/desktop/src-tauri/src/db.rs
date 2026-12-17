@@ -163,6 +163,47 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
+    /// Seed the bundled demo classroom on a FRESH install.
+    ///
+    /// A first-time user should never meet an empty Library — the demo is a
+    /// real classroom, built by this app's own pipeline, that shows what a
+    /// session actually feels like. It is inserted only when no classrooms
+    /// exist yet, so a returning user never gets it back (and can delete it
+    /// permanently once they build their own).
+    pub fn seed_demo_if_empty(&self) -> Result<bool, String> {
+        let conn = lock(&self.conn);
+        // `_` is a LIKE wildcard, so it must be escaped — otherwise any id with
+        // an underscore in that position would match
+        let classrooms: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM lessons WHERE id LIKE 'les\\_%' ESCAPE '\\'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if classrooms > 0 {
+            return Ok(false);
+        }
+        // parse on its own line so a broken fixture reports itself clearly
+        let demo: Value = serde_json::from_str(include_str!("../demo/demo-lesson.json"))
+            .map_err(|e| format!("bundled demo lesson is not valid JSON: {e}"))?;
+        conn.execute(
+            "INSERT OR REPLACE INTO lessons
+             (id, outline_id, title, description, dsl_json, created_at, updated_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?6)",
+            params![
+                demo["id"].as_str().unwrap_or_default(),
+                demo["outlineId"].as_str(),
+                demo["title"].as_str().unwrap_or_default(),
+                demo["description"].as_str().unwrap_or_default(),
+                demo["dsl"].to_string(),
+                now(),
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
     /// F7: a job left queued/running by a dead process can never finish — fail it.
     pub fn sweep_jobs(&self) -> Result<usize, String> {
         let conn = lock(&self.conn);
@@ -501,6 +542,42 @@ pub fn db_get_progress(db: tauri::State<'_, Db>, lesson_id: String) -> Result<Va
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn demo_seeds_only_on_a_fresh_install() {
+        let db = Db::init_memory();
+        // fresh DB: the demo is inserted
+        assert!(db.seed_demo_if_empty().unwrap());
+        let lessons = db.list_lessons().unwrap();
+        assert_eq!(lessons.as_array().unwrap().len(), 1);
+        assert_eq!(lessons[0]["id"], "les_demo_vibecode");
+
+        // a second call is a no-op — never duplicate it
+        assert!(!db.seed_demo_if_empty().unwrap());
+        assert_eq!(db.list_lessons().unwrap().as_array().unwrap().len(), 1);
+
+        // once the learner has their OWN classroom, it never comes back
+        db.add_lesson(&json!({ "id": "les_mine", "title": "My own", "description": "", "dsl": { "modules": [] } }))
+            .unwrap();
+        db.add_lesson(&json!({ "id": "les_demo_vibecode", "title": "x", "description": "", "dsl": { "modules": [] } }))
+            .unwrap(); // simulate deleting the demo (REPLACE)
+        let conn = lock(&db.conn);
+        conn.execute("DELETE FROM lessons WHERE id = 'les_demo_vibecode'", []).unwrap();
+        drop(conn);
+        assert!(!db.seed_demo_if_empty().unwrap(), "must not re-seed when a real classroom exists");
+        assert_eq!(db.list_lessons().unwrap().as_array().unwrap().len(), 1);
+        assert_eq!(db.list_lessons().unwrap()[0]["id"], "les_mine");
+    }
+
+    #[test]
+    fn demo_seeds_even_when_only_outline_records_exist() {
+        // an outline the learner planned but never built is NOT a classroom: a
+        // fresh install with only outlines must still get the demo
+        let db = Db::init_memory();
+        db.add_lesson(&json!({ "id": "out_abc", "title": "just a plan", "description": "", "dsl": { "outline": { "title": "x" } } }))
+            .unwrap();
+        assert!(db.seed_demo_if_empty().unwrap());
+    }
 
     #[test]
     fn migration_is_idempotent() {
