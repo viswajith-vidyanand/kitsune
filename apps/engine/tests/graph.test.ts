@@ -86,3 +86,24 @@ test("outline-only records that never became classrooms are skipped", () => {
   assert.ok(!g.nodes.some((n) => n.id === "out_abc"), "bare outlines are not classrooms");
   storage.close();
 });
+
+test("colliding scene ids don't leak evidence across classrooms", () => {
+  // the planner hands out identical scene ids to classrooms planned from the
+  // same requirements: strength must follow the LESSON, not the scene id alone
+  const storage = openDb(":memory:");
+  seed(storage, [
+    { id: "les_a", title: "A", modules: [{ id: "m1", title: "Feedback", scenes: [{ id: "scene-1", type: "quiz", title: "Negative feedback" }] }] },
+    { id: "les_b", title: "B", modules: [{ id: "m1", title: "Feedback", scenes: [{ id: "scene-1", type: "quiz", title: "Negative feedback" }] }] }
+  ]);
+  storage.progress.set("les_a", "scene-1", true, 1, { correct: true, confidence: 2 });
+  const g = buildGraph(storage);
+  const scenes = g.nodes.filter((n) => n.kind === "scene");
+  assert.equal(scenes.length, 2, "one node per (lesson, scene)");
+  const inA = scenes.find((n) => n.lessonId === "les_a")!;
+  const inB = scenes.find((n) => n.lessonId === "les_b")!;
+  assert.equal(inA.strength, "strong");
+  assert.equal(inB.strength, "unvisited", "the other classroom's answer must not bleed over");
+  assert.equal(inA.engagements, 1);
+  assert.equal(inB.engagements, 0);
+  storage.close();
+});

@@ -24,6 +24,19 @@ function json(res: ServerResponse, code: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+/** A stable id for a cue, independent of its position in the lesson.
+ *  Positional ids (`fc_L_${i}_`) meant a re-seed after a rebuild inserted the
+ *  same question again under a new id, and the UI reported phantom additions. */
+function cueId(lessonId: string, sceneId: string, question: string): string {
+  let h = 0x811c9dc5;
+  const src = `${lessonId}:${sceneId}:${question}`;
+  for (let i = 0; i < src.length; i++) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `fc_${lessonId}_${sceneId}_${h.toString(36)}`;
+}
+
 /** Extract seedable cues from a built lesson: quiz questions become cards. */
 export function cuesFromLesson(lesson: {
   dsl?: { modules?: { scenes?: { id: string; type: string; title: string; content?: Record<string, unknown> }[] }[] };
@@ -72,14 +85,17 @@ export async function handleSeed(res: ServerResponse, req: IncomingMessage, ctx:
     return;
   }
   const cues = cuesFromLesson(lesson as Parameters<typeof cuesFromLesson>[0]);
+  const lessonId = body.lessonId;
   if (cues.length === 0) {
     json(res, 200, { success: true, added: 0, message: "no quiz questions in this classroom yet — build it first" });
     return;
   }
-  ctx.storage.flashcards.add(
-    cues.map((c, i) => ({
-      id: `fc_${body.lessonId}_${i}_${c.sceneId}`,
-      lessonId: body.lessonId,
+  // report what was ACTUALLY added — the old response claimed cues.length even
+  // when every row was ignored by the insert, so the UI lied on every re-seed
+  const added = ctx.storage.flashcards.add(
+    cues.map((c) => ({
+      id: cueId(lessonId, c.sceneId, c.question),
+      lessonId,
       sceneId: c.sceneId,
       topic: c.topic,
       question: c.question,
@@ -87,7 +103,13 @@ export async function handleSeed(res: ServerResponse, req: IncomingMessage, ctx:
     }))
   );
   const counts = ctx.storage.flashcards.count();
-  json(res, 201, { success: true, added: cues.length, total: counts.total, due: counts.due });
+  json(res, 201, {
+    success: true,
+    added,
+    total: counts.total,
+    due: counts.due,
+    message: added === 0 ? "All of this classroom's questions are already in your deck" : undefined
+  });
 }
 
 export async function handleGrade(res: ServerResponse, req: IncomingMessage, ctx: FlashcardsContext): Promise<void> {

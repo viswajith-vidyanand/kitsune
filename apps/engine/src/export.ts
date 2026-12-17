@@ -66,7 +66,12 @@ export function lessonToMarkdown(lesson: LessonLike): string {
 /** A self-contained offline HTML sheet (no network, no fonts from CDN). */
 export function lessonToHtml(lesson: LessonLike): string {
   const mods = lesson.dsl.modules ?? [];
-  const esc = (s: string) => s.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
+  // Every escape MUST actually change the text: lesson content comes from
+  // ingested PDFs/PPTX and local-LLM output — not trusted markup — and each
+  // replacement here used to be an identity mapping, so the "self-contained
+  // offline HTML" export interpolated raw `<script>` straight into the page.
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const body = mods
     .map(
       (m, i) =>

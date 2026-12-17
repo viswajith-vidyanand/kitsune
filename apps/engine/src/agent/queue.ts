@@ -40,7 +40,10 @@ export function initModules(
   const job = storage.jobs.get(jobId) as { progress_json: string } | undefined;
   const entries: ModuleEntry[] = modules.map((m) => ({ ...m, state: "planned" as ModuleState }));
   if (!job) return entries;
-  storage.jobs.update(jobId, "running", { modules: entries, current: 0 });
+  // merge, never replace: an earlier `warning` (a scene that failed) used to be
+  // dropped by this write, so the durable job record always reported null
+  const progress = { ...safeParse(job.progress_json), modules: entries, current: 0 };
+  storage.jobs.update(jobId, "running", progress);
   return entries;
 }
 
@@ -53,8 +56,19 @@ export function transition(
   const job = storage.jobs.get(jobId) as { progress_json: string } | undefined;
   const modules = readModules(job ?? { progress_json: "{}" });
   const next = modules.map((m) => (m.index === moduleIndex ? { ...m, state } : m));
-  if (job) storage.jobs.update(jobId, "running", { modules: next, current: moduleIndex });
+  if (job) {
+    const progress = { ...safeParse(job.progress_json), modules: next, current: moduleIndex };
+    storage.jobs.update(jobId, "running", progress);
+  }
   return next;
+}
+
+function safeParse(raw: string): Record<string, unknown> {
+  try {
+    return JSON.parse(raw || "{}") as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }
 
 /** Which module should build next: first preparing/planned (prefetch next when current is ready). */

@@ -47,7 +47,13 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
     for (const f of Array.from(files)) {
       setAttaching(f.name);
       try {
-        const b64 = btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
+        // chunked: spreading the whole buffer as arguments overflows the stack
+        // on any normal PDF (see NewClassroom for the same pattern)
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        let b64 = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x8000)));
+        }
         await engine.uploadDocument(f.name, f.type || "application/octet-stream", b64);
         void docs.refresh();
         setMessages((m) => [
@@ -195,21 +201,32 @@ export function TutorChat({ lessonId }: { lessonId: string | null }) {
                 void send();
               }}
             >
-              {/* attach a file straight into the grounding set (their "bring your files") */}
-              <label
-                className="shrink-0 px-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors"
-                title="Attach a PDF, slide, or notes file — it joins the sources the teacher answers from"
-              >
-                <span className="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
-                  attach_file
-                </span>
+              {/* attach a file straight into the grounding set (their "bring your files").
+                  A <label> is not keyboard-operable, and `hidden` removes the
+                  input from the a11y tree entirely — so the picker was unreachable
+                  for keyboard/AT users. The input stays invisible but focusable
+                  (sr-only) and shares the label's target. */}
+              <label className="shrink-0 inline-flex">
+                <span className="sr-only">Attach a PDF, slide, or notes file</span>
                 <input
                   type="file"
                   multiple
-                  className="hidden"
                   disabled={attaching !== null}
-                  onChange={(e) => e.target.files && void attach(e.target.files)}
+                  className="sr-only cursor-pointer"
+                  onChange={(e) => {
+                    if (e.target.files) void attach(e.target.files);
+                    e.target.value = ""; // allow re-picking the same file
+                  }}
                 />
+                <span
+                  aria-hidden="true"
+                  className="px-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors peer-focus-visible:border-light-primary dark:peer-focus-visible:border-dark-primary"
+                  title="Attach a PDF, slide, or notes file — it joins the sources the teacher answers from"
+                >
+                  <span className="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    attach_file
+                  </span>
+                </span>
               </label>
               <input
                 type="text"

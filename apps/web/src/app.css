@@ -68,16 +68,21 @@ html {
 
 /* Resizing: a frameless window's grab edges are only a couple of pixels wide.
    These handles widen the hit area and drive Tauri's startResizeDragging
-   (apps/web/src/components/ResizeHandles.tsx) for a real native resize-drag. */
+   (apps/web/src/components/ResizeHandles.tsx) for a real native resize-drag.
+
+   The edge strips are 4px, NOT 10px: `.content` and `.rail` are scroll
+   containers and their 10px webkit scrollbars sit exactly on those pixels. A
+   10px strip covered the scrollbar completely, so dragging the thumb resized
+   the window instead of scrolling (on both the content pane and the rail). */
 .resize-handle {
   position: fixed;
   z-index: 70;
   -webkit-app-region: no-drag;
 }
-.resize-handle.rh-n { top: 0; left: 10px; right: 10px; height: 10px; }
-.resize-handle.rh-s { bottom: 0; left: 10px; right: 10px; height: 10px; }
-.resize-handle.rh-e { top: 10px; bottom: 10px; right: 0; width: 10px; }
-.resize-handle.rh-w { top: 10px; bottom: 10px; left: 0; width: 10px; }
+.resize-handle.rh-n { top: 0; left: 12px; right: 12px; height: 4px; }
+.resize-handle.rh-s { bottom: 0; left: 12px; right: 12px; height: 4px; }
+.resize-handle.rh-e { top: 12px; bottom: 12px; right: 0; width: 4px; }
+.resize-handle.rh-w { top: 12px; bottom: 12px; left: 0; width: 4px; }
 .resize-handle.rh-ne { top: 0; right: 0; width: 18px; height: 18px; }
 .resize-handle.rh-nw { top: 0; left: 0; width: 18px; height: 18px; }
 .resize-handle.rh-se { bottom: 0; right: 0; width: 18px; height: 18px; }

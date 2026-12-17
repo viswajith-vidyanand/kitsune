@@ -25,6 +25,12 @@ async function main() {
   const storage = openDb();
   const runner = new GenerationRunner(storage, cfg, bus);
 
+  // A job left "running" by a previous engine that crashed can never finish.
+  // The Rust core only sweeps when IT restarts, so without this the app showed
+  // a build mid-flight (running, ETA counting) that would never progress again.
+  const swept = storage.jobs.sweepStale();
+  if (swept > 0) log.warn(`swept ${swept} stale job(s) from a previous engine run`);
+
   loadSkills().then(({ skills, errors }) => {
     if (errors.length) log.warn("skill load errors", errors);
     log.info(`skills loaded: ${skills.map((s) => s.id).join(", ") || "(none)"}`);

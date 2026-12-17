@@ -7,7 +7,7 @@
  * requestAnimationFrame burn), pans, zooms, and clicking a scene node plays
  * that scene's classroom.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GraphEdge, GraphNode, KnowledgeGraph } from "@kitsune/core";
 
 const RADIUS: Record<GraphNode["kind"], number> = { lesson: 26, module: 16, scene: 9, weak: 7 };
@@ -140,6 +140,9 @@ export function KnowledgeGraphView({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hover, setHover] = useState<Placed | null>(null);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  /** set when a pointer moved far enough to count as a drag, not a click */
+  const panned = useRef(false);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const nodes = useMemo(() => relax(place(graph), graph.edges), [graph]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
@@ -150,9 +153,18 @@ export function KnowledgeGraphView({
     setZoom(1);
   }, [graph]);
 
-  const onWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    setZoom((z) => Math.min(3, Math.max(0.3, z * (e.deltaY < 0 ? 1.12 : 0.89))));
+  // React registers onWheel passive, so e.preventDefault() inside it is a no-op
+  // that logs "Unable to preventDefault inside passive event listener invocation"
+  // on every wheel tick. The handler is attached natively as non-passive instead.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const handler = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => Math.min(3, Math.max(0.3, z * (e.deltaY < 0 ? 1.12 : 0.89))));
+    };
+    svg.addEventListener("wheel", handler, { passive: false });
+    return () => svg.removeEventListener("wheel", handler);
   }, []);
 
   if (nodes.length === 0) {
@@ -168,16 +180,23 @@ export function KnowledgeGraphView({
   return (
     <div className="relative rounded-lg border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
       <svg
+        ref={svgRef}
         width="100%"
         height={height}
         viewBox="-400 -300 800 600"
-        onWheel={onWheel}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+          panned.current = false;
           (e.target as Element).setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
+          const travelled =
+            Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y);
+          // once the pointer has actually travelled, a later click on a node
+          // must not navigate — a pan that starts and ends on a scene used to
+          // open that classroom by accident
+          if (travelled > 4) panned.current = true;
           setPan({
             x: drag.current.panX + (e.clientX - drag.current.x) * 0.6,
             y: drag.current.panY + (e.clientY - drag.current.y) * 0.6
@@ -211,7 +230,10 @@ export function KnowledgeGraphView({
               transform={`translate(${n.x} ${n.y})`}
               onPointerEnter={() => setHover(n)}
               onPointerLeave={() => setHover((h) => (h?.id === n.id ? null : h))}
-              onClick={() => n.kind === "scene" && onPlayScene?.(n.lessonId)}
+              onClick={() => {
+                // a drag that ended on this node is not a click
+                if (!panned.current && n.kind === "scene") onPlayScene?.(n.lessonId);
+              }}
               style={{ cursor: n.kind === "scene" ? "pointer" : "default" }}
             >
               <circle

@@ -56,3 +56,29 @@ test("lessonToHtml: self-contained (no external refs) with the content", () => {
   assert.match(html, /removes one half-cycle/);
   assert.ok(!/src=|@import|https?:\/\//i.test(html), "no external assets — offline-safe");
 });
+
+test("lessonToHtml: escapes markup from ingested content (no script executes)", () => {
+  // lesson text comes from PDFs/PPTX and local-LLM output — not trusted markup
+  const nasty = {
+    id: "les_x",
+    title: "<img src=x onerror=alert(1)>",
+    description: "bad & worse",
+    dsl: {
+      modules: [
+        {
+          id: "M1",
+          title: "<script>alert('xss')</script>",
+          summary: "",
+          scenes: [{ id: "s1", type: "slide", title: "</pre><script>bad()</script>", content: { canvas: { elements: [] } } }]
+        }
+      ]
+    }
+  } as unknown as LessonLike;
+  const html = lessonToHtml(nasty);
+  assert.ok(!/<script/i.test(html), "no raw <script> tag may survive escaping");
+  assert.ok(!/<img/i.test(html), "no raw <img> tag may survive escaping");
+  assert.ok(html.includes("&lt;script&gt;alert"), "the text is escaped, not dropped");
+  assert.ok(html.includes("&"), "ampersands are escaped too");
+  // the document itself is still intact HTML
+  assert.match(html, /<!doctype html>/i);
+});

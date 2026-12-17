@@ -38,6 +38,10 @@ export function extractReadable(html: string, url: string): PageExtract {
   };
 }
 
+/** How much page we will pull into memory: past this, say so instead of
+ *  buffering an unbounded `res.text()` into a sidecar's heap. */
+const MAX_PAGE_BYTES = 8 * 1024 * 1024;
+
 /** Fetch a page (real browser headers) and extract its article. */
 export async function fetchPage(
   url: string,
@@ -49,10 +53,20 @@ export async function fetchPage(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36",
       accept: "text/html,application/xhtml+xml"
     },
-    redirect: "follow"
+    redirect: "follow",
+    // no timeout → a slow/hung host left the whole ingest request unresolved
+    signal: AbortSignal.timeout(60_000)
   });
   if (!res.ok) throw new Error(`fetch ${url} → HTTP ${res.status}`);
-  return extractReadable(await res.text(), url);
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > MAX_PAGE_BYTES) {
+    throw new Error(`page is too large to ingest (${Math.round(declared / 1024 / 1024)} MB)`);
+  }
+  const html = await res.text();
+  if (html.length > MAX_PAGE_BYTES) {
+    throw new Error(`page is too large to ingest (${Math.round(html.length / 1024 / 1024)} MB)`);
+  }
+  return extractReadable(html, url);
 }
 
 export async function ingestWebPage(

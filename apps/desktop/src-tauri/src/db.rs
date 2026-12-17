@@ -6,10 +6,20 @@
 
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 pub struct Db {
     conn: Mutex<Connection>,
+}
+
+/// Poison-tolerant lock: without this, one panic while holding the guard
+/// permanently poisons the mutex and every later DB command panics too — the
+/// database would be dead for the rest of the session with no recovery.
+fn lock(m: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
+    match m.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    }
 }
 
 fn now() -> String {
@@ -52,7 +62,10 @@ impl Db {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
-        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
+        // busy_timeout is mandatory here: this file is ALSO written by the Node
+        // engine, and rusqlite installs no default busy handler (effective 0),
+        // so any Rust write colliding with an engine write failed instantly.
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;")
             .map_err(|e| e.to_string())?;
         let db = Db {
             conn: Mutex::new(conn),
@@ -72,8 +85,14 @@ impl Db {
     }
 
     /// Embedded SQL migrations, applied by version. Idempotent.
+    ///
+    /// Each migration runs inside its OWN transaction together with its version
+    /// row. Two separate statements meant a crash between them left the schema
+    /// migrated with no version row; the next boot re-ran the migration and died
+    /// on "duplicate column name", which in a windows-subsystem release build
+    /// means the app silently refuses to open forever.
     fn migrate(&self) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let current: i64 = conn
             .query_row(
                 "SELECT COALESCE(MAX(version), 0) FROM migrations",
@@ -81,7 +100,7 @@ impl Db {
                 |r| r.get(0),
             )
             .unwrap_or(0);
-        // (version, sql) â€” append here as the app grows
+        // (version, sql) — append here as the app grows
         let migrations: Vec<(i64, &str)> = vec![
             (1, include_str!("../migrations/001_init.sql")),
             (2, include_str!("../migrations/002_documents_text.sql")),
@@ -92,20 +111,50 @@ impl Db {
             if version <= current {
                 continue;
             }
-            conn.execute_batch(sql).map_err(|e| {
-                format!("migration {version} failed: {e}")
-            })?;
-            conn.execute(
+            conn.execute_batch("BEGIN").map_err(|e| e.to_string())?;
+            match conn.execute_batch(sql) {
+                Ok(()) => {}
+                // Self-healing: a DB corrupted by the OLD non-transactional path
+                // (schema changed, version row missing) would otherwise brick
+                // the app on every boot — "duplicate column name" forever, with
+                // no console in a release build. If the statement is "already
+                // applied", record the version and carry on.
+                Err(e) => {
+                    let msg = e.to_string().to_lowercase();
+                    let already = msg.contains("duplicate column")
+                        || msg.contains("already exists");
+                    let _ = conn.execute_batch("ROLLBACK");
+                    if already {
+                        eprintln!(
+                            "[db] migration {version} was already applied but its version row was missing — recording it and continuing"
+                        );
+                        conn.execute(
+                            "INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (?1, ?2)",
+                            params![version, now()],
+                        )
+                        .map_err(|e| e.to_string())?;
+                        continue;
+                    }
+                    return Err(format!("migration {version} failed: {e}"));
+                }
+            }
+            if let Err(e) = conn.execute(
                 "INSERT INTO migrations (version, applied_at) VALUES (?1, ?2)",
                 params![version, now()],
-            )
-            .map_err(|e| e.to_string())?;
+            ) {
+                let _ = conn.execute_batch("ROLLBACK");
+                return Err(format!("migration {version} version row failed: {e}"));
+            }
+            if let Err(e) = conn.execute_batch("COMMIT") {
+                let _ = conn.execute_batch("ROLLBACK");
+                return Err(format!("migration {version} commit failed: {e}"));
+            }
         }
         Ok(())
     }
 
     pub fn migrations_applied(&self) -> Result<i64, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.query_row(
             "SELECT COALESCE(MAX(version), 0) FROM migrations",
             [],
@@ -114,9 +163,9 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
-    /// F7: a job left queued/running by a dead process can never finish â€” fail it.
+    /// F7: a job left queued/running by a dead process can never finish — fail it.
     pub fn sweep_jobs(&self) -> Result<usize, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let n = conn
             .execute(
                 "UPDATE jobs SET state='failed', error='server restarted', updated_at=?1
@@ -133,12 +182,22 @@ impl Db {
 
     // â”€â”€ documents â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_document(&self, doc: &Value) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
+        // NOT `INSERT OR REPLACE`: OR REPLACE deletes and re-inserts, so every
+        // unlisted column resets to NULL — which silently destroyed `text` (the
+        // extracted document text, migration 002) whenever a document was
+        // re-added after the engine had already extracted it. Upsert instead.
         conn.execute(
-            "INSERT OR REPLACE INTO documents
-             (id, original_name, bytes, mime, status, needs_ocr, pages, images, text_chars,
+            "INSERT INTO documents
+             (id, original_name, bytes, mime, status, needs_ocr, pages, images, text, text_chars,
               error, source_url, created_at, updated_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+             ON CONFLICT (id) DO UPDATE SET
+               original_name=excluded.original_name, bytes=excluded.bytes, mime=excluded.mime,
+               status=excluded.status, needs_ocr=excluded.needs_ocr, pages=excluded.pages,
+               images=excluded.images, text_chars=excluded.text_chars, error=excluded.error,
+               source_url=excluded.source_url, updated_at=excluded.updated_at,
+               text=COALESCE(excluded.text, documents.text)",
             params![
                 doc["id"].as_str().unwrap_or_default(),
                 doc["originalName"].as_str().unwrap_or_default(),
@@ -148,6 +207,7 @@ impl Db {
                 doc["needsOcr"].as_bool().unwrap_or(false) as i64,
                 doc["pages"].as_i64(),
                 doc["images"].as_i64(),
+                doc["text"].as_str(),
                 doc["textChars"].as_i64(),
                 doc["error"].as_str(),
                 doc["sourceUrl"].as_str(),
@@ -160,7 +220,7 @@ impl Db {
     }
 
     pub fn list_documents(&self) -> Result<Value, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let mut stmt = conn
             .prepare(
                 "SELECT id, original_name, bytes, mime, status, needs_ocr, pages, images,
@@ -195,7 +255,7 @@ impl Db {
 
     // â”€â”€ jobs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_job(&self, id: &str, kind: &str) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.execute(
             "INSERT INTO jobs (id, type, state, progress_json, created_at, updated_at)
              VALUES (?1,?2,'queued','{}',?3,?3)",
@@ -206,7 +266,7 @@ impl Db {
     }
 
     pub fn update_job(&self, id: &str, state: &str, progress: &Value) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.execute(
             "UPDATE jobs SET state=?2, progress_json=?3, updated_at=?4 WHERE id=?1",
             params![id, state, progress.to_string(), now()],
@@ -216,7 +276,7 @@ impl Db {
     }
 
     pub fn get_job(&self, id: &str) -> Result<Value, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.query_row(
             "SELECT id, type, state, progress_json, result_json, error, created_at, updated_at
              FROM jobs WHERE id=?1",
@@ -239,7 +299,7 @@ impl Db {
 
     // â”€â”€ lessons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     pub fn add_lesson(&self, lesson: &Value) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.execute(
             "INSERT OR REPLACE INTO lessons
              (id, outline_id, title, description, dsl_json, created_at, updated_at)
@@ -258,7 +318,7 @@ impl Db {
     }
 
     pub fn list_lessons(&self) -> Result<Value, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let mut stmt = conn
             .prepare(
                 "SELECT id, title, description, created_at FROM lessons ORDER BY created_at DESC",
@@ -282,7 +342,7 @@ impl Db {
     }
 
     pub fn get_lesson(&self, id: &str) -> Result<Value, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         conn.query_row(
             "SELECT id, outline_id, title, description, dsl_json, created_at FROM lessons WHERE id=?1",
             params![id],
@@ -312,7 +372,7 @@ impl Db {
         score: Option<f64>,
         evidence: Option<&Value>,
     ) -> Result<(), String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let reasoning = evidence
             .and_then(|e| e.get("reasoning"))
             .and_then(|v| v.as_str())
@@ -322,11 +382,19 @@ impl Db {
             .and_then(|e| e.get("correct"))
             .and_then(|v| v.as_bool())
             .map(|b| b as i64);
+        // COALESCE on the evidence columns: the frontend also sends completion for
+        // plain slide scenes with no evidence, and this path is the fallback used
+        // exactly when the engine is down. Overwriting unconditionally destroyed
+        // the reasoning/confidence/correct the review screen and knowledge map
+        // depend on — one slide click could erase a quiz answer's evidence.
         conn.execute(
             "INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct)
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
              ON CONFLICT (lesson_id, scene_id)
-             DO UPDATE SET completed=?3, quiz_score=?4, updated_at=?5, reasoning=?6, confidence=?7, correct=?8",
+             DO UPDATE SET completed=?3, quiz_score=COALESCE(?4, progress.quiz_score), updated_at=?5,
+                           reasoning=COALESCE(?6, progress.reasoning),
+                           confidence=COALESCE(?7, progress.confidence),
+                           correct=COALESCE(?8, progress.correct)",
             params![lesson_id, scene_id, completed as i64, score, now(), reasoning, confidence, correct],
         )
         .map_err(|e| e.to_string())?;
@@ -334,7 +402,7 @@ impl Db {
     }
 
     pub fn get_progress(&self, lesson_id: &str) -> Result<Value, String> {
-        let conn = self.conn.lock().unwrap();
+        let conn = lock(&self.conn);
         let mut stmt = conn
             .prepare(
                 "SELECT scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct
@@ -368,10 +436,9 @@ pub fn db_health(db: tauri::State<'_, Db>) -> Result<Value, String> {
     db.health()
 }
 
-#[tauri::command]
-pub fn db_sweep_jobs(db: tauri::State<'_, Db>) -> Result<Value, String> {
-    Ok(json!({ "failed": db.sweep_jobs()? }))
-}
+// db_sweep_jobs is deliberately NOT a command: exposed, any JS in the webview
+// could mark a genuinely running generation as "server restarted" and erase its
+// error text. It runs only from boot (main.rs setup) and the sidecar supervisor.
 
 #[tauri::command]
 pub fn db_add_document(db: tauri::State<'_, Db>, doc: Value) -> Result<(), String> {
@@ -441,6 +508,55 @@ mod tests {
         assert_eq!(db.migrations_applied().unwrap(), 4); // 001..004
         db.migrate().unwrap(); // second run applies nothing
         assert_eq!(db.migrations_applied().unwrap(), 4);
+    }
+
+    /// A DB corrupted by the old non-transactional migrations (schema changed,
+    /// version row missing) must open, not brick. Simulate exactly that: drop
+    /// v2's version row while keeping its `text` column, then re-migrate.
+    #[test]
+    fn migration_heals_a_db_whose_version_row_was_lost() {
+        let db = Db::init_memory();
+        {
+            // NOTE: the guard must be dropped before any other method is called —
+            // the mutex is not reentrant, so holding it here self-deadlocks.
+            //
+            // Drop the LAST version row so `current` actually rewinds: MAX(version)
+            // is what gates the loop, and leaving 003 behind would make the DB
+            // look fully migrated.
+            let conn = lock(&db.conn);
+            for v in [3, 4] {
+                conn.execute("DELETE FROM migrations WHERE version = ?1", params![v]).unwrap();
+            }
+        }
+        assert_eq!(db.migrations_applied().unwrap(), 2); // 003/004 "unapplied"
+        db.migrate().unwrap(); // 003 re-runs: "duplicate column name: reasoning"
+        assert_eq!(db.migrations_applied().unwrap(), 4); // healed, self-recorded
+        // and the app still works
+        db.add_document(&json!({ "id": "doc-1", "originalName": "a.pdf", "bytes": 1, "mime": "application/pdf" }))
+            .unwrap();
+        assert_eq!(db.list_documents().unwrap().as_array().unwrap().len(), 1);
+    }
+
+    /// A no-evidence completion must not erase evidence already stored.
+    #[test]
+    fn progress_without_evidence_preserves_stored_evidence() {
+        let db = Db::init_memory();
+        db.add_lesson(&json!({ "id": "L1", "title": "t", "description": "d", "dsl": {} })).unwrap();
+        db.set_progress(
+            "L1",
+            "s1",
+            true,
+            Some(0.0),
+            Some(&json!({ "reasoning": "wrong model", "confidence": 2, "correct": false })),
+        )
+        .unwrap();
+        // a plain slide completion (no evidence) arrives afterwards
+        db.set_progress("L1", "s1", true, None, None).unwrap();
+        let p = db.get_progress("L1").unwrap();
+        assert_eq!(p[0]["reasoning"], "wrong model");
+        assert_eq!(p[0]["confidence"], 2);
+        assert_eq!(p[0]["correct"], false);
+        assert_eq!(p[0]["quizScore"], 0.0); // score also preserved, not nulled
     }
 
     #[test]

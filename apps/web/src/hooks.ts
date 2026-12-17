@@ -22,17 +22,31 @@ export function useJob(jobId: string | null): { job: JobSnapshot | null; error: 
     };
   }, []);
   useEffect(() => {
-    if (!jobId) return;
+    if (!jobId) {
+      // no stale snapshot from the previous job while the next one loads
+      setJob(null);
+      setError(null);
+      return;
+    }
     let timer: number | undefined;
+    let failures = 0;
     const tick = async () => {
       try {
         const j = await engine.job(jobId);
         if (!alive.current) return;
+        failures = 0;
         setJob(j);
+        setError(null);
         if (!j.done) timer = window.setTimeout(tick, 10_000);
       } catch (e) {
         if (!alive.current) return;
+        // One transient engine hiccup used to stop the poller for good: the
+        // timer was never rescheduled, so the Now/Workbench card froze on its
+        // last snapshot with a stale ETA while the job kept building.
         setError(e instanceof Error ? e.message : String(e));
+        failures += 1;
+        const backoff = Math.min(10_000 * 2 ** Math.min(failures, 4), 120_000);
+        timer = window.setTimeout(tick, backoff);
       }
     };
     void tick();

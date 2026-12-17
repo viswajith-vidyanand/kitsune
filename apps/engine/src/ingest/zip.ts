@@ -52,11 +52,16 @@ export function xmlText(xml: string): string {
 }
 
 export function decodeXml(s: string): string {
+  // & LAST: decoding it first would re-encode the entities produced by the
+  // other replacements. Every mapping must actually change the text — these
+  // used to be identity mappings, so ingested slide text showed literal
+  // `&`/`<` to the learner.
   return s
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, '"')
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&/g, "&");
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&/g, "&amp;");
 }

@@ -28,25 +28,30 @@ export function collectReviewSpots(storage: EngineStorage): ReviewSpot[] {
 
   // name the topic from the lesson + scene titles (scene titles ARE the topic here)
   const titleById = new Map<string, string>();
+  // scene ids are NOT namespaced by lesson (planner-generated), so the title
+  // lookup key carries the lesson too — otherwise the wrong classroom's title
+  // is used whenever two classrooms share a scene id
   const scenesById = new Map<string, string>();
   for (const lesson of storage.lessons.list() as { id: string; title: string }[]) {
     titleById.set(lesson.id, lesson.title);
     const full = storage.lessons.get(lesson.id) as { dsl?: { modules?: { scenes?: { id: string; title: string }[] }[] } } | undefined;
     for (const m of full?.dsl?.modules ?? []) {
-      for (const s of m.scenes ?? []) scenesById.set(s.id, s.title);
+      for (const s of m.scenes ?? []) scenesById.set(`${lesson.id}:${s.id}`, s.title);
     }
   }
 
-  // dedupe per scene, keeping the most recent evidence (rows carry the last write)
+  // dedupe per (lesson, scene), keeping the most recent evidence (rows carry the
+  // last write). Keying by sceneId alone meant one classroom's wrong answer
+  // silently dropped another classroom's spot with the same scene id.
   const byScene = new Map<string, (typeof wrong)[number]>();
-  for (const w of wrong) byScene.set(w.sceneId, w);
+  for (const w of wrong) byScene.set(`${w.lessonId}:${w.sceneId}`, w);
 
   return [...byScene.values()]
     .map((w) => ({
       lessonId: w.lessonId,
       lessonTitle: titleById.get(w.lessonId) ?? "a past classroom",
       sceneId: w.sceneId,
-      sceneTitle: scenesById.get(w.sceneId) ?? w.sceneId,
+      sceneTitle: scenesById.get(`${w.lessonId}:${w.sceneId}`) ?? w.sceneId,
       reasoning: w.reasoning ?? null,
       confidence: w.confidence == null ? null : CONFIDENCE_LABEL[w.confidence] ?? null
     }))

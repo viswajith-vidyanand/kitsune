@@ -14,18 +14,26 @@ function useMaximized(): boolean {
   const [max, setMax] = useState(false);
   useEffect(() => {
     if (!inTauri()) return;
+    let dead = false;
     let off: (() => void) | undefined;
     void (async () => {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const win = getCurrentWindow();
         setMax(await win.isMaximized());
-        off = await win.onResized(async () => setMax(await win.isMaximized()));
+        off = await win.onResized(async () => {
+          if (!dead) setMax(await win.isMaximized());
+        });
+        // resolved after cleanup — the listener would outlive the component
+        if (dead) off();
       } catch {
         /* browser preview — no window to observe */
       }
     })();
-    return () => off?.();
+    return () => {
+      dead = true;
+      off?.();
+    };
   }, []);
   return max;
 }
@@ -48,7 +56,11 @@ export function TitleBar({
     <header
       className="titlebar h-10 shrink-0 px-gutter-md bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md select-none"
       data-tauri-drag-region
-      onDoubleClick={() => onWindow?.("maximize")}
+      onDoubleClick={(e) => {
+        // a dblclick bubbling from a control button must not maximize the window
+        if ((e.target as HTMLElement).closest("button")) return;
+        onWindow?.("maximize");
+      }}
     >
       <div className="flex items-center gap-gutter-sm">
         <span
@@ -171,6 +183,7 @@ export function AppRail({
             <button
               key={it.id}
               type="button"
+              aria-current={isActive ? "page" : undefined}
               onClick={() => onNavigate(it.id)}
               className={`flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded transition-colors duration-state-change ${
                 isActive
@@ -202,7 +215,7 @@ export function AppRail({
                       : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
                   }`}
                 >
-                  <span className="font-label text-label-sm">{badge}</span>
+                  <span className="font-label text-label-sm">{dueBadge}</span>
                 </span>
               )}
             </button>

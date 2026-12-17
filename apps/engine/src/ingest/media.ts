@@ -98,6 +98,15 @@ function tool(p: string): string {
   return path.join(TOOLS, p);
 }
 
+// Every subprocess gets a timeout. execFileAsync waits forever if a tool hangs
+// (yt-dlp waiting on a socket, whisper on a stalled read), which left
+// POST /api/ingest/link without a response indefinitely — the request simply
+// never resolved. Timeouts are generous: these are real media jobs.
+const TIMEOUT_META = 120_000;
+const TIMEOUT_DOWNLOAD = 15 * 60_000;
+const TIMEOUT_FFMPEG = 15 * 60_000;
+const TIMEOUT_WHISPER = 60 * 60_000;
+
 /** Full ingestion for one YouTube/video/audio URL. */
 export async function ingestMediaUrl(
   url: string,
@@ -108,19 +117,20 @@ export async function ingestMediaUrl(
   const dir = await mkdtemp(path.join(tmpdir(), "kitsune-media-"));
   try {
     const { stdout: metaRaw } = await execFileAsync(tool("yt-dlp.exe"), ["-J", "--no-playlist", url], {
-      maxBuffer: 32 * 1024 * 1024
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: TIMEOUT_META
     });
     const meta = parseYtDlpJson(JSON.parse(metaRaw));
 
     const audioSrc = path.join(dir, "audio.bin");
     await execFileAsync(tool("yt-dlp.exe"), [
       "-f", "bestaudio", "-o", audioSrc, "--no-playlist", url
-    ], { maxBuffer: 8 * 1024 * 1024 });
+    ], { maxBuffer: 8 * 1024 * 1024, timeout: TIMEOUT_DOWNLOAD });
 
     const wav = path.join(dir, "audio.wav");
     await execFileAsync(tool("ffmpeg/bin/ffmpeg.exe"), [
       "-y", "-i", audioSrc, "-ar", "16000", "-ac", "1", wav
-    ]);
+    ], { timeout: TIMEOUT_FFMPEG });
 
     const segments = await transcribeWav(wav, model);
     const clips = alignChapters(meta.chapters, segments);
@@ -162,7 +172,7 @@ export async function transcribeWav(
     "-f", wavPath,
     "-oj", "-ml", "1",
     "-of", wavPath.replace(/\.wav$/, "")
-  ]);
+  ], { timeout: TIMEOUT_WHISPER });
   return parseWhisperJson(JSON.parse(await readFile(outJson, "utf8")));
 }
 
@@ -174,7 +184,7 @@ export async function ingestLocalMedia(
   const model = opts.whisperModel ?? path.join(TOOLS, "models", "ggml-large-v3-turbo-q5_0.bin");
   const wav = filePath.replace(/\.[^.]+$/, ".16k.wav");
   try {
-    await execFileAsync(tool("ffmpeg/bin/ffmpeg.exe"), ["-y", "-i", filePath, "-ar", "16000", "-ac", "1", wav]);
+    await execFileAsync(tool("ffmpeg/bin/ffmpeg.exe"), ["-y", "-i", filePath, "-ar", "16000", "-ac", "1", wav], { timeout: TIMEOUT_FFMPEG });
     const segments = await transcribeWav(wav, model);
     const text = segments.map((s) => s.text.trim()).join(" ").trim();
     return {

@@ -30,9 +30,20 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <p className="font-mono text-mono-sm max-w-lg break-all" style={{ color: "var(--color-dark-error)" }}>
           {this.state.error.message || "unknown error"}
         </p>
-        <div className="flex gap-gutter-sm">
+        <div className="flex gap-gutter-sm flex-wrap justify-center">
           <button className="chip" style={{ background: "var(--color-fox)", color: "#fff", border: "none" }} onClick={this.reset}>
             Try again
+          </button>
+          <button
+            className="chip"
+            onClick={() => {
+              // navigate OUT, don't reload the same route: reloading keeps the
+              // hash, so a crashing screen becomes a permanent crash loop
+              this.reset();
+              location.hash = "#/library";
+            }}
+          >
+            Back to Library
           </button>
           <button className="chip" onClick={() => location.reload()}>
             Reload the app

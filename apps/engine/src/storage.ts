@@ -29,7 +29,13 @@ export interface EngineStorage {
   };
   jobs: {
     add: (id: string, kind: string) => void;
-    update: (id: string, state: string, progress: unknown, result?: unknown) => void;
+    /** boot sweep: a job left queued/running by a dead process can never finish
+     *  (the Rust core only sweeps when IT restarts, not when just this sidecar
+     *  dies). Marks them failed and returns the count. */
+    sweepStale: () => number;
+    /** `error` is stored on the job row so a failed build carries its reason
+     *  (a crashed generation used to be `failed` with error=NULL, silently) */
+    update: (id: string, state: string, progress: unknown, result?: unknown, error?: string | null) => void;
     get: (id: string) => unknown;
   };
   lessons: {
@@ -49,8 +55,9 @@ export interface EngineStorage {
     all: () => unknown[];
   };
   flashcards: {
-    /** insert cards, ignoring duplicates by (lesson, question) */
-    add: (cards: Record<string, unknown>[]) => void;
+    /** insert cards, skipping any whose (lesson, question) already exists;
+     *  returns how many rows were actually inserted */
+    add: (cards: Record<string, unknown>[]) => number;
     /** the cues due now, oldest-due first — new cards count as due */
     due: (limit?: number) => unknown[];
     list: () => unknown[];
@@ -72,8 +79,14 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
   const db = new Database(dbPath);
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
+  // parity with the Rust core (db.rs sets it): the two writers share ONE file,
+  // so they must agree on integrity rules or a future FK behaves differently
+  db.pragma("foreign_keys = ON");
 
-  // forward-only migrations, shared SQL with the Rust core
+  // forward-only migrations, shared SQL with the Rust core.
+  // Migration + version row run in ONE transaction: two separate statements
+  // meant a crash between them left the schema migrated with no version row,
+  // and the next boot then died on "duplicate column name" — permanently.
   for (const m of MIGRATIONS) {
     const applied = (() => {
       try {
@@ -83,8 +96,27 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
       }
     })();
     if (applied >= m.version) continue;
-    db.exec(readFileSync(path.join(MIGRATIONS_DIR, m.file), "utf8"));
-    db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (?, ?)").run(m.version, new Date().toISOString());
+    const sql = readFileSync(path.join(MIGRATIONS_DIR, m.file), "utf8");
+    const record = () =>
+      db.prepare("INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (?, ?)").run(
+        m.version,
+        new Date().toISOString()
+      );
+    try {
+      const apply = db.transaction(() => {
+        db.exec(sql);
+        record();
+      });
+      apply();
+    } catch (err) {
+      // Heal a DB corrupted by the old non-transactional path (or by the Rust
+      // core's own older boot): the change is already there, only the version
+      // row was lost. Record it instead of refusing to start.
+      const msg = err instanceof Error ? err.message : String(err);
+      const already = /duplicate column|already exists/i.test(msg);
+      if (!already) throw err;
+      record();
+    }
   }
 
   const documents = {
@@ -122,15 +154,34 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
     add: (id: string, kind: string) =>
       db.prepare("INSERT OR IGNORE INTO jobs (id, type, state, progress_json, created_at, updated_at) VALUES (?,?,'queued','{}',?,?)")
         .run(id, kind, new Date().toISOString(), new Date().toISOString()),
-    update: (id: string, state: string, progress: unknown, result?: unknown) =>
-      db.prepare("UPDATE jobs SET state=?, progress_json=?, result_json=?, updated_at=? WHERE id=?").run(
+    update: (id: string, state: string, progress: unknown, result?: unknown, error?: string | null) => {
+      // error is written only when the caller passes it (null included), so a
+      // normal state write never wipes the reason a previous attempt failed
+      const sql =
+        error === undefined
+          ? "UPDATE jobs SET state=?, progress_json=?, result_json=?, updated_at=? WHERE id=?"
+          : "UPDATE jobs SET state=?, progress_json=?, result_json=?, error=?, updated_at=? WHERE id=?";
+      const params: unknown[] = [
         state,
         JSON.stringify(progress ?? {}),
-        result === undefined ? null : JSON.stringify(result),
-        new Date().toISOString(),
-        id
-      ),
-    get: (id: string) => db.prepare("SELECT * FROM jobs WHERE id = ?").get(id)
+        result === undefined ? null : JSON.stringify(result)
+      ];
+      if (error !== undefined) params.push(error);
+      params.push(new Date().toISOString(), id);
+      db.prepare(sql).run(...params);
+    },
+    get: (id: string) => db.prepare("SELECT * FROM jobs WHERE id = ?").get(id),
+    // An engine that crashed leaves its job rows saying "running". Without this,
+    // GET /api/jobs/:id reported running/done:false with a freshly computed ETA
+    // for a job that would never progress again — until the next full relaunch.
+    sweepStale: () => {
+      const changed: number = db
+        .prepare(
+          `UPDATE jobs SET state='failed', error=COALESCE(error, 'engine restarted'), updated_at=? WHERE state IN ('queued','running')`
+        )
+        .run(new Date().toISOString()).changes;
+      return changed;
+    }
   };
 
   const lessons = {
@@ -150,7 +201,16 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
       const row = db.prepare("SELECT id, title, description, dsl_json, created_at AS createdAt FROM lessons WHERE id = ?").get(id) as
         | { dsl_json: string }
         | undefined;
-      return row ? { ...row, dsl: JSON.parse(row.dsl_json) } : undefined;
+      if (!row) return undefined;
+      // tolerant parse: this file is written by BOTH runtimes, and a corrupt
+      // column must not turn every lesson read into a permanent 500
+      let dsl: unknown;
+      try {
+        dsl = JSON.parse(row.dsl_json);
+      } catch {
+        dsl = { modules: [], corrupt: true };
+      }
+      return { ...row, dsl };
     }
   };
 
@@ -162,11 +222,18 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
       score: number | null = null,
       evidence?: { reasoning?: string | null; confidence?: number | null; correct?: boolean | null } | null
     ) =>
+      // COALESCE on the evidence columns: a completion POST with no evidence (a
+      // slide scene, or the Rust fallback path) used to wipe the previously
+      // stored reasoning/confidence/correct, destroying the material the review
+      // screen and the knowledge map depend on.
       db.prepare(
         `INSERT INTO progress (lesson_id, scene_id, completed, quiz_score, updated_at, reasoning, confidence, correct)
          VALUES (?,?,?,?,?,?,?,?)
          ON CONFLICT (lesson_id, scene_id)
-         DO UPDATE SET completed=?, quiz_score=?, updated_at=?, reasoning=?, confidence=?, correct=?`
+         DO UPDATE SET completed=?, quiz_score=COALESCE(?, progress.quiz_score), updated_at=?,
+                       reasoning=COALESCE(?, progress.reasoning),
+                       confidence=COALESCE(?, progress.confidence),
+                       correct=COALESCE(?, progress.correct)`
       ).run(
         lessonId,
         sceneId,
@@ -200,11 +267,21 @@ export function openDb(dbPath = defaultDbPath()): EngineStorage {
          (id, lesson_id, scene_id, topic, question, answer, state, due_at, interval, ease, reps, lapses, last_grade, created_at, updated_at)
          VALUES (@id, @lessonId, @sceneId, @topic, @question, @answer, 'new', @dueAt, 0, 2.5, 0, 0, NULL, @ts, @ts)`
       );
+      const alreadyHave = db.prepare("SELECT 1 FROM flashcards WHERE lesson_id = ? AND question = ? LIMIT 1");
       const now = new Date().toISOString();
       const run = db.transaction((rows: Record<string, unknown>[]) => {
-        for (const c of rows) stmt.run({ ...c, dueAt: now, ts: now });
+        // dedupe on the CONTENT, not a positional id: ids derived from the
+        // index let a re-seed after a rebuild insert the same question again
+        // under a new id, and the caller used to be told every row was added.
+        let added = 0;
+        for (const c of rows) {
+          if (alreadyHave.get(c.lessonId, c.question)) continue;
+          stmt.run({ ...c, dueAt: now, ts: now });
+          added++;
+        }
+        return added;
       });
-      run(cards);
+      return run(cards) as number;
     },
     due: (limit = 20) =>
       db

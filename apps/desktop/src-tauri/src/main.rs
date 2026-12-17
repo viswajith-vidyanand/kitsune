@@ -9,8 +9,13 @@ use tauri::Manager;
 /// Step 3: native SQLite core. On boot: create DB in app data dir, run migrations,
 /// sweep orphaned jobs (F7), hand the Db to the frontend via Tauri state.
 /// Then start the sidecars (llama-server + engine) that make the app self-sufficient.
+///
+/// The sidecars are killed from the RunEvent::Exit callback, NOT from Drop:
+/// on Windows, tao closes via `std::process::exit`, which never unwinds, so
+/// `Drop for Sidecars` would never run and llama-server would leak on every
+/// close (it held port 8080 hostage until reboot). Drop stays as a backstop.
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             let dir = app
                 .path()
@@ -27,11 +32,11 @@ fn main() {
             // the installed app brings its own model server + engine
             sidecar::spawn_all(app.handle());
             sidecar::watch_readiness();
+            sidecar::supervise(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             db::db_health,
-            db::db_sweep_jobs,
             db::db_add_document,
             db::db_list_documents,
             db::db_add_job,
@@ -43,6 +48,12 @@ fn main() {
             db::db_set_progress,
             db::db_get_progress,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Kitsune");
+        .build(tauri::generate_context!())
+        .expect("error while building Kitsune");
+    app.run(|handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            // fires BEFORE tao's process::exit — the only reliable kill point
+            handle.state::<sidecar::Sidecars>().kill_all();
+        }
+    });
 }

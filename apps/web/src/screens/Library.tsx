@@ -215,8 +215,12 @@ export function Library({
           {/* Filter Tabs + Grid */}
           <div className="flex flex-col gap-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+              {/* A group of independent toggle buttons, NOT a tablist: there is no
+                  tabpanel, no aria-controls and no arrow-key handling, so
+                  announcing "tab, 1 of 3" promised navigation that does not
+                  exist. aria-pressed on plain buttons is the honest mapping. */}
               <div
-                role="tablist"
+                role="group"
                 aria-label="Filter classrooms"
                 className="inline-flex p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs"
               >
@@ -232,8 +236,7 @@ export function Library({
                     <button
                       key={t.id}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      aria-pressed={active}
                       onClick={() => setFilter(t.id)}
                       className={`px-gutter-md py-gutter-xs rounded transition-colors duration-state-change ${
                         active

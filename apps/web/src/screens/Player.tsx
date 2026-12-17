@@ -138,13 +138,22 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
     }
     const nextIdx = safeIdx + 1;
     setUnlocked((u) => Math.max(u, nextIdx));
+    jumpTo(nextIdx);
+  };
+
+  /** Move to a scene, resetting every piece of quiz state.
+   *  Jumping without this left the previous quiz's qIndex/score/verdict in
+   *  place: re-entering a quiz showed disabled options with a stale verdict, or
+   *  the "(question missing)" fallback when the earlier quiz had more questions. */
+  const jumpTo = (nextIdx: number) => {
+    setIndex(nextIdx);
     setQIndex(0);
     setQuizScore(0);
     setAnswer("");
     setReasoning("");
+    setConfidence(1);
     setVerdict(null);
     setMoodOverride(null);
-    setIndex(nextIdx);
   };
 
   return (
@@ -233,7 +242,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
                       disabled={!isUnlocked}
                       onClick={() => {
                         setMoodOverride(null);
-                        setIndex(i);
+                        jumpTo(i);
                       }}
                       className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-sm transition-colors ${
                         isCurrent
@@ -358,7 +367,7 @@ export function Player({ lessonId, onExit }: { lessonId: string; onExit: () => v
                 <button
                   type="button"
                   disabled={safeIdx === 0}
-                  onClick={() => setIndex((i) => Math.max(0, i - 1))}
+                  onClick={() => jumpTo(Math.max(0, safeIdx - 1))}
                   className="px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-transform active:scale-95 disabled:opacity-45"
                 >
                   <span className="font-label text-label-lg">← Previous</span>

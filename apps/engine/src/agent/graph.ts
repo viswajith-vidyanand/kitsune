@@ -78,11 +78,16 @@ export function buildGraph(storage: EngineStorage): KnowledgeGraph {
     correct: number | null;
     confidence: number | null;
   }[];
+  // Keys carry the lesson: scene ids come straight from the planner, so two
+  // classrooms planned from similar requirements reuse ids like "m1-scene-1".
+  // Keying by sceneId alone meant one classroom's correct/weak answer rendered
+  // on the SAME-NUMBERED scene of a different classroom.
   const evidenceByScene = new Map<string, { correct: number | null; confidence: number | null }>();
   const engagements = new Map<string, number>();
   for (const p of progress) {
-    evidenceByScene.set(p.sceneId, { correct: p.correct, confidence: p.confidence });
-    engagements.set(p.sceneId, (engagements.get(p.sceneId) ?? 0) + 1);
+    const key = `${p.lessonId}:${p.sceneId}`;
+    evidenceByScene.set(key, { correct: p.correct, confidence: p.confidence });
+    engagements.set(key, (engagements.get(key) ?? 0) + 1);
   }
 
   const lessons = (storage.lessons.list() as { id: string; title: string; createdAt?: string }[])
@@ -104,8 +109,8 @@ export function buildGraph(storage: EngineStorage): KnowledgeGraph {
       edges.push({ source: lesson.id, target: moduleId, kind: "structure" });
       for (const s of m.scenes ?? []) {
         const sceneId = `${moduleId}:${s.id}`;
-        // the app writes progress with the scene's own id
-        const ev = evidenceByScene.get(s.id);
+        // the app writes progress with the scene's own id, under its lesson
+        const ev = evidenceByScene.get(`${lesson.id}:${s.id}`);
         const strength: NodeStrength = ev?.correct === 1 ? "strong" : ev?.correct === 0 ? "weak" : "unvisited";
         nodes.push({
           id: sceneId,
@@ -114,7 +119,7 @@ export function buildGraph(storage: EngineStorage): KnowledgeGraph {
           parent: moduleId,
           lessonId: lesson.id,
           strength,
-          engagements: engagements.get(s.id) ?? 0
+          engagements: engagements.get(`${lesson.id}:${s.id}`) ?? 0
         });
         edges.push({ source: moduleId, target: sceneId, kind: "structure" });
       }
@@ -124,15 +129,36 @@ export function buildGraph(storage: EngineStorage): KnowledgeGraph {
   // semantic edges: the same topic taught in more than one place. Matched by
   // shared significant words (not exact titles) so "Negative feedback loops"
   // and "negative feedback loops, again" still link.
+  //
+  // Indexed by token, not all-pairs: tokenizing b inside the inner loop made
+  // this O(n²·tokens), and with a few hundred scenes GET /api/graph took
+  // seconds per read. Now each pair is only examined if they already share a
+  // word, so the work scales with actual topic overlap.
   const sceneNodesForCarry = nodes.filter((n) => n.kind === "scene");
-  for (let i = 0; i < sceneNodesForCarry.length; i++) {
-    for (let j = i + 1; j < sceneNodesForCarry.length; j++) {
-      const a = sceneNodesForCarry[i]!;
-      const b = sceneNodesForCarry[j]!;
-      if (topicOverlap(a.label, b.label) >= 2) {
-        edges.push({ source: a.id, target: b.id, kind: "carry" });
+  const byToken = new Map<string, GraphNode[]>();
+  for (const n of sceneNodesForCarry) {
+    for (const t of new Set(topicTokens(n.label))) {
+      const list = byToken.get(t);
+      if (list) list.push(n);
+      else byToken.set(t, [n]);
+    }
+  }
+  const sharedWords = new Map<string, number>();
+  for (const list of byToken.values()) {
+    if (list.length < 2) continue; // a token nobody shares can never make an edge
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]!;
+        const b = list[j]!;
+        const key = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+        sharedWords.set(key, (sharedWords.get(key) ?? 0) + 1);
       }
     }
+  }
+  for (const [key, count] of sharedWords) {
+    if (count < 2) continue;
+    const [source, target] = key.split("|") as [string, string];
+    edges.push({ source, target, kind: "carry" });
   }
 
   // weak spots as their own nodes, hung off the scene (or lesson) that produced them

@@ -3,7 +3,7 @@
  *   setup(1-5) → library → intake → plan → prep/now → player(quiz/video) → recap
  *   · tutor · settings
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TitleBar, AppRail } from "./components/Shell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ResizeHandles } from "./components/ResizeHandles";
@@ -37,6 +37,26 @@ type Route =
 
 const ROUTES: Route[] = ["library", "intake", "plan", "preparing", "now", "player", "recap", "review", "knowledge", "tutor", "settings"];
 
+/** Days on which the learner cleared at least one scene (ISO yyyy-mm-dd).
+ *  The study streak is derived by counting back through this set. */
+const STUDY_DAYS_KEY = "kitsune.studyDays";
+
+/** Stamp today as a study day (idempotent), so the streak can be derived. */
+function stampStudyDay() {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const days = new Set(
+      (JSON.parse(localStorage.getItem(STUDY_DAYS_KEY) ?? "[]") as unknown[]).filter(
+        (d): d is string => typeof d === "string"
+      )
+    );
+    days.add(today);
+    localStorage.setItem(STUDY_DAYS_KEY, JSON.stringify([...days]));
+  } catch {
+    /* a full or unreadable storage must never break clearing a scene */
+  }
+}
+
 function route(): Route {
   const h = location.hash.replace("#/", "") as Route;
   return ROUTES.includes(h) ? h : "library";
@@ -66,6 +86,8 @@ export function App() {
   const [scenesCleared, setScenesCleared] = useState(0);
   /** cues due for spaced review — the rail's Review badge */
   const [dueBadge, setDueBadge] = useState(0);
+  /** how many scenes were cleared when we last stamped a study day */
+  const lastStampedRef = useRef<number>(-1);
 
   const selectLesson = useCallback((id: string) => {
     localStorage.setItem("kitsune.lastLessonId", id);
@@ -93,6 +115,10 @@ export function App() {
             : `${c.modelName} · ctx ${c.contextLen} · ${inTauri() ? "native" : "local"}`
         );
         const cleared = lessons.reduce((n, l) => n + (l.completedScenes ?? 0), 0);
+        // the streak is derived from study days, so a newly cleared scene must
+        // stamp TODAY — otherwise the streak silently stops advancing
+        if (cleared > (lastStampedRef.current ?? -1)) stampStudyDay();
+        lastStampedRef.current = cleared;
         setScenesCleared(cleared);
         // cues due for spaced review — the rail badge
         engine
@@ -145,7 +171,31 @@ export function App() {
     }
   };
 
-  const streakDays = scenesCleared > 0 ? Math.max(1, Number(localStorage.getItem("kitsune.streakDays") ?? "1")) : 0;
+  // The study streak is DERIVED, never a stored counter: nothing in the app ever
+  // wrote `kitsune.streakDays`, so it showed a hardcoded "1 Day" forever (and a
+  // garbage value rendered as "NaN Day"). Every cleared scene stamps its own day
+  // in localStorage; the streak is the run of consecutive days ending today.
+  const streakDays = (() => {
+    if (scenesCleared <= 0) return 0;
+    const days = new Set<string>();
+    try {
+      for (const d of JSON.parse(localStorage.getItem(STUDY_DAYS_KEY) ?? "[]") as unknown[]) {
+        if (typeof d === "string") days.add(d);
+      }
+    } catch {
+      /* a corrupt key must not break the shell */
+    }
+    const today = new Date();
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    // today's stamp is written at clear time, so the day is already present
+    let n = 0;
+    const cursor = new Date(today);
+    while (days.has(iso(cursor))) {
+      n += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return n;
+  })();
 
   /* first run: the owner's 5-step setup arc */
   if (!setupDone) {
@@ -210,7 +260,13 @@ export function App() {
             scenesCleared={scenesCleared}
           />
         )}
+        {/* Each screen gets its OWN boundary. A single boundary wrapped the
+            whole grid, so a crash in any screen took the titlebar and rail with
+            it — and with hash routing a reload landed back on the same crashing
+            screen. Now the shell stays alive and the rail is still there to
+            navigate out. */}
         <div className="content flex flex-col bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background">
+          <ErrorBoundary>
           {view === "library" && (
             <Library
               onPlay={(id) => {
@@ -355,8 +411,6 @@ export function App() {
 
           {view === "tutor" && <TutorChat lessonId={lessonId} />}
 
-          {view === "review" && <Review lessonId={lessonId} onExit={() => go("library")} />}
-
           {view === "settings" && (
             <Settings
               onReplaySetup={() => {
@@ -366,6 +420,7 @@ export function App() {
               }}
             />
           )}
+          </ErrorBoundary>
         </div>
       </div>
     </ErrorBoundary>

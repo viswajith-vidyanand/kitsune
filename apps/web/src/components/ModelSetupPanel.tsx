@@ -285,8 +285,11 @@ export function ModelSetupPanel({
           <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
             Choose Your AI Model
           </h2>
+          {/* toggle buttons, not a tablist — there is no tabpanel or arrow-key
+                  handling here, so the tab role promised navigation that
+                  does not exist */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Model source tabs"
             className="inline-flex flex-wrap p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs"
           >
@@ -300,8 +303,7 @@ export function ModelSetupPanel({
                 <button
                   key={t.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => {
                     setTab(t.id);
                     onExplain?.(

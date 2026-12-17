@@ -45,13 +45,21 @@ export async function chatCompletion(
   fetchImpl: FetchLike = globalThis.fetch
 ): Promise<ChatResult> {
   const doFetch = fetchImpl;
+  // A call with no timeout can never come back: if llama.cpp stalls mid-stream
+  // without an RST, this await never settles, the module stays "preparing", the
+  // job polls "running" forever, and the event loop is blocked. The configured
+  // timeout used to be dead config — every OTHER network call in the engine has
+  // one, but not the generation path, which is the one that runs for ~3 minutes.
+  const timeout = cfg.requestTimeoutMs && cfg.requestTimeoutMs > 0 ? cfg.requestTimeoutMs : 15 * 60_000;
+  const signal =
+    opts.signal ?? AbortSignal.timeout(timeout);
   const res = await doFetch(`${cfg.modelBaseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {})
     },
-    signal: opts.signal,
+    signal,
     body: JSON.stringify({
       model: cfg.modelName,
       messages: opts.messages,

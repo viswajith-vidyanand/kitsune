@@ -15,13 +15,24 @@ use std::time::{Duration, Instant};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri::path::BaseDirectory;
+
+use crate::db::Db;
 
 const LLAMA_PORT: u16 = 8080;
 const ENGINE_PORT: u16 = 8781;
 const MODEL_FILE: &str = "qwen3-8b-q4_k_m.gguf";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Poison-tolerant lock: a panic while holding the guard would otherwise
+/// cascade into every later DB/sidecar command, permanently.
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    match m.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
 
 pub struct Sidecars {
     children: Mutex<Vec<(String, Child)>>,
@@ -40,7 +51,7 @@ impl Sidecars {
             Ok(child) => {
                 diag(&self.log_dir, &format!("spawn: {name} started (pid {})", child.id()));
                 log::info!("sidecar {name} started (pid {})", child.id());
-                self.children.lock().unwrap().push((name.to_string(), child));
+                lock(&self.children).push((name.to_string(), child));
             }
             Err(e) => {
                 diag(&self.log_dir, &format!("spawn: {name} FAILED — {e}"));
@@ -50,13 +61,44 @@ impl Sidecars {
     }
 
     pub fn kill_all(&self) {
-        let mut guard = self.children.lock().unwrap();
+        let mut guard = lock(&self.children);
         for (name, child) in guard.iter_mut() {
             let _ = child.kill();
             diag(&self.log_dir, &format!("stop: {name} killed"));
             log::info!("sidecar {name} stopped");
         }
         guard.clear();
+    }
+
+    /// Where the sidecar logs live (the supervisor needs it for file diagnostics).
+    pub fn log_dir(&self) -> &Path {
+        &self.log_dir
+    }
+
+    /// Reap children that died on their own (crash, OOM, port taken). Returns
+    /// the names that exited, so the supervisor can log/emit/sweep. A child we
+    /// cannot inspect (I/O error) is kept.
+    pub fn reap_dead(&self) -> Vec<String> {
+        let mut guard = lock(&self.children);
+        let mut dead = Vec::new();
+        let mut keep = Vec::with_capacity(guard.len());
+        // owned iteration so try_wait (which needs &mut Child) can be called
+        for (name, mut child) in std::mem::take(&mut *guard) {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    diag(&self.log_dir, &format!("exit: {name} died on its own ({status})"));
+                    log::warn!("sidecar {name} exited on its own ({status})");
+                    dead.push(name);
+                }
+                Ok(None) => keep.push((name, child)),
+                Err(e) => {
+                    diag(&self.log_dir, &format!("exit: could not check {name} — {e}"));
+                    keep.push((name, child));
+                }
+            }
+        }
+        *guard = keep;
+        dead
     }
 }
 
@@ -107,8 +149,7 @@ pub fn find_model(app: &AppHandle) -> Option<PathBuf> {
     .flatten()
     .filter(|p| p.exists())
     .collect();
-    let found = candidates.into_iter().next();
-    found
+    candidates.into_iter().next()
 }
 
 /// Tauri's path resolution returns Windows verbatim paths (`\\?\C:\…`), which
@@ -167,6 +208,17 @@ pub fn spawn_all(app: &AppHandle) {
             model.as_ref().map(|m| m.display().to_string()).unwrap_or_else(|| "NOT FOUND".into())
         )
     );
+    // If a healthy llama-server is already answering (the engine restarts one
+    // itself after a model change, detached), ADOPT it. Spawning a second copy
+    // would fail to bind 8080 and die silently, and then the readiness probe
+    // would answer from the orphan — an invisible "ready" that holds GBs of VRAM.
+    if port_answers(LLAMA_PORT, "/health") {
+        diag(
+            &logs,
+            "boot: llama-server already answering on 8080 — adopting it, not spawning a second copy",
+        );
+        log::info!("adopting existing llama-server on {LLAMA_PORT}");
+    } else {
     match model {
         Some(model) if llama.exists() => {
             let mut cmd = Command::new(&llama);
@@ -201,6 +253,7 @@ pub fn spawn_all(app: &AppHandle) {
             diag(&logs, "boot: model NOT FOUND — looked for KITSUNE_MODEL, LocalData/models/, dev binaries");
             log::error!("model not found — stage it in %LOCALAPPDATA%/dev.kitsune.app/models/");
         }
+    }
     }
 
     // ── engine: the bundled Node sidecar ─────────────────────────────────────
@@ -241,6 +294,7 @@ pub fn spawn_all(app: &AppHandle) {
 }
 
 /// Wait for both ports to answer, in the background, logging honest readiness.
+/// One-shot by design: it answers "did it come up at boot", nothing more.
 pub fn watch_readiness() {
     std::thread::spawn(|| {
         let deadline = Instant::now() + Duration::from_secs(240);
@@ -267,6 +321,37 @@ pub fn watch_readiness() {
             log::warn!("engine did not answer on {ENGINE_PORT} — check the log");
         }
     });
+}
+
+/// Liveness supervision — the missing half of watch_readiness. A sidecar that
+/// dies AFTER boot (unhandled rejection in the engine, OOM, port taken) used to
+/// go unnoticed forever: the app kept reporting "engine online", any generation
+/// job stayed `running`, and sidecar.log showed nothing. Poll for exits; on
+/// death, log it, tell the UI (so the status dot can go honest), and sweep jobs
+/// that can now never finish.
+pub fn supervise(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let died = handle.state::<Sidecars>().reap_dead();
+            for name in died {
+                let _ = handle.emit("sidecar-died", &name);
+                // jobs this sidecar was working on can never complete now
+                match handle.state::<Db>().sweep_jobs() {
+                    Ok(n) if n > 0 => {
+                        diag_handle(&handle, &format!("supervise: {name} died; swept {n} stuck job(s)"));
+                    }
+                    _ => diag_handle(&handle, &format!("supervise: {name} died")),
+                }
+            }
+        }
+    });
+}
+
+fn diag_handle(app: &AppHandle, msg: &str) {
+    let logs = app.state::<Sidecars>().log_dir().to_path_buf();
+    diag(&logs, msg);
 }
 
 fn port_answers(port: u16, path: &str) -> bool {

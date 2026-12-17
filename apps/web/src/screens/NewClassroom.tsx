@@ -285,8 +285,11 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) =>
       >
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Add Study Materials</h2>
+          {/* Independent toggle buttons, not a tablist: no tabpanel, no
+                  aria-controls, no arrow keys. Announcing "tab, 1 of 4" promised
+                  arrow navigation that does not exist. */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Source input modes"
             className="inline-flex flex-wrap p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs"
           >
@@ -296,8 +299,7 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) =>
                 <button
                   key={t.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => {
                     setTab(t.id);
                     setFoxMood(t.mood);
@@ -329,7 +331,18 @@ export function NewClassroom({ onPlanned }: { onPlanned: (plan: PlanResponse) =>
             }}
             className="panel-enter cursor-pointer rounded-md border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-lg flex flex-col items-center text-center gap-gutter-sm"
           >
-            <input type="file" multiple className="hidden" onChange={(e) => e.target.files && void upload(e.target.files)} />
+            {/* sr-only, not hidden: `hidden` (display:none) drops the input out of
+                the a11y tree and tab order, so the file picker was keyboard-
+                unreachable — only the surrounding <label> opened it. */}
+            <input
+              type="file"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files) void upload(e.target.files);
+                e.target.value = ""; // allow re-picking the same file
+              }}
+            />
             <span className="material-symbols-outlined text-headline-lg text-light-primary dark:text-dark-primary" aria-hidden="true">
               cloud_upload
             </span>

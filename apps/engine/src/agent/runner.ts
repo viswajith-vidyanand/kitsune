@@ -45,17 +45,39 @@ export class GenerationRunner {
   start(jobId: string, req: GenerateRequest): void {
     if (this.running.has(jobId)) return;
     this.running.add(jobId);
-    // own the queue: initialize if this job has no module manifest yet
-    const job = this.storage.jobs.get(jobId) as { progress_json: string } | undefined;
-    if (!job || readModules(job).length === 0) {
-      this.storage.jobs.add(jobId, "classroom");
-      initModules(
-        this.storage,
-        jobId,
-        req.outline.modules.map((m, i) => ({ index: i, id: m.id, title: m.title, scenes: m.scenes.length }))
-      );
+    try {
+      // own the queue: initialize if this job has no module manifest yet
+      const job = this.storage.jobs.get(jobId) as { progress_json: string } | undefined;
+      if (!job || readModules(job).length === 0) {
+        this.storage.jobs.add(jobId, "classroom");
+        initModules(
+          this.storage,
+          jobId,
+          req.outline.modules.map((m, i) => ({ index: i, id: m.id, title: m.title, scenes: m.scenes.length }))
+        );
+      }
+    } catch (err) {
+      // a failure here used to leave jobId in `running` forever, so the job
+      // could never be retried (start() returned early at the top)
+      this.running.delete(jobId);
+      throw err;
     }
-    void this.loop(jobId, req).finally(() => this.running.delete(jobId));
+    // A detached promise with no catch kills the WHOLE process (unhandled
+    // rejection → Node exits). One SQLITE_BUSY or a throw inside the loop would
+    // take the engine down permanently — no /api/jobs, no SSE, no tutor — until
+    // a full relaunch. Instead: fail the job, keep the server alive.
+    void this.loop(jobId, req)
+      .catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        this.storage.jobs.update(
+          jobId,
+          "failed",
+          { error: message },
+          { error: `generation crashed: ${message}` }
+        );
+        this.bus.speech("Something went wrong mid-class — I saved what was finished. You can retry.");
+      })
+      .finally(() => this.running.delete(jobId));
   }
 
   private async loop(jobId: string, req: GenerateRequest): Promise<void> {
@@ -63,7 +85,17 @@ export class GenerationRunner {
     const lessonId = `les_${jobId.slice(4)}`;
     this.bus.speech("Class is starting — building your first module while you get comfortable.");
 
+    // Resume into whatever the previous run already built. The lesson row is
+    // written with INSERT OR REPLACE, so starting from an empty `built` would
+    // DISCARD modules that were already generated when this process died.
     const built: Record<string, unknown> = {};
+    const existing = this.storage.lessons.get(lessonId) as
+      | { dsl?: { modules?: unknown[] } }
+      | undefined;
+    for (const m of existing?.dsl?.modules ?? []) {
+      const mod = m as { id?: string };
+      if (mod?.id) built[mod.id] = m;
+    }
     let lastWarning: string | undefined;
     for (;;) {
       const job = this.storage.jobs.get(jobId) as { progress_json: string } | undefined;
