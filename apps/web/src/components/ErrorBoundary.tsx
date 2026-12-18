@@ -27,7 +27,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-lg">
           The teacher caught it before it reached you. The rest of the app is fine — try again, or report this line:
         </p>
-        <p className="font-mono text-mono-sm max-w-lg break-all" style={{ color: "var(--color-dark-error)" }}>
+        {/* mono-md, not mono-sm: an 11px error the user is asked to report is prose to
+                read carefully, not tabular metadata */}
+        <p className="font-mono text-mono-md max-w-lg break-all" style={{ color: "var(--color-dark-error)" }}>
           {this.state.error.message || "unknown error"}
         </p>
         <div className="flex gap-gutter-sm flex-wrap justify-center">

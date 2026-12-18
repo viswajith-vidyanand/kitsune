@@ -51,7 +51,12 @@ export function collectReviewSpots(storage: EngineStorage): ReviewSpot[] {
       lessonId: w.lessonId,
       lessonTitle: titleById.get(w.lessonId) ?? "a past classroom",
       sceneId: w.sceneId,
-      sceneTitle: scenesById.get(`${w.lessonId}:${w.sceneId}`) ?? w.sceneId,
+      // A scene whose lesson is gone (deleted, or planned-but-never-built) has
+      // no title to resolve. Showing the raw id ("browser-test") as a topic on
+      // the knowledge map reads like a bug — humanise it instead.
+      sceneTitle:
+        scenesById.get(`${w.lessonId}:${w.sceneId}`) ??
+        (/\s/.test(w.sceneId) ? w.sceneId : w.sceneId.replace(/[-_]+/g, " ")),
       reasoning: w.reasoning ?? null,
       confidence: w.confidence == null ? null : CONFIDENCE_LABEL[w.confidence] ?? null
     }))

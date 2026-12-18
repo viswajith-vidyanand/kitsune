@@ -20,6 +20,44 @@ html {
   scroll-behavior: smooth;
 }
 
+/* ── Theme-flipping surface aliases ─────────────────────────────────────────
+   SVG presentation attributes (fill=, stroke=) and React inline styles cannot
+   use Tailwind's `dark:` variant — the class only reaches real CSS properties
+   on an element that carries the class. Anything drawn imperatively therefore
+   needs a value that flips with the theme, or it silently renders the LIGHT
+   colour in dark mode (which is exactly how the knowledge map ended up as a
+   white block on a dark screen). Each alias resolves to the matching token. */
+:root {
+  --kg-canvas: var(--color-light-surface-container-lowest);
+  --kg-node: var(--color-light-outline);
+  --kg-line: var(--color-light-outline-variant);
+  --kg-text: var(--color-light-on-surface);
+  --kg-weak-ring: var(--color-light-error);
+
+  --ui-tick-idle: var(--color-light-outline);
+  --ui-tick-label: var(--color-light-on-surface-variant);
+  --ui-tick-label-active: var(--color-light-primary);
+
+  --ui-chip-quiet-bg: var(--color-light-surface-container-high);
+  --ui-chip-quiet-fg: var(--color-light-on-surface-variant);
+  --ui-chip-alert-bg: var(--color-light-error-container);
+}
+html.dark {
+  --kg-canvas: var(--color-dark-surface-container-lowest);
+  --kg-node: var(--color-dark-outline);
+  --kg-line: var(--color-dark-outline-variant);
+  --kg-text: var(--color-dark-on-surface);
+  --kg-weak-ring: var(--color-dark-error);
+
+  --ui-tick-idle: var(--color-dark-outline);
+  --ui-tick-label: var(--color-dark-on-surface-variant);
+  --ui-tick-label-active: var(--color-dark-primary);
+
+  --ui-chip-quiet-bg: var(--color-dark-surface-container-high);
+  --ui-chip-quiet-fg: var(--color-dark-on-surface-variant);
+  --ui-chip-alert-bg: var(--color-dark-error-container);
+}
+
 /* Slider — the native thumb, themed. The fill and ticks come from the
    component; this is only the part the browser draws for us. */
 .kitsune-range::-webkit-slider-thumb {

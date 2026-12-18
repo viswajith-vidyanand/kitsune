@@ -232,9 +232,9 @@ export function SessionRecap({
                           style={{
                             background:
                               s.confidence === "confident"
-                                ? "var(--color-light-error-container)"
-                                : "var(--color-light-surface-container-high)",
-                            color: "var(--color-light-on-surface-variant)"
+                                ? "var(--ui-chip-alert-bg)"
+                                : "var(--ui-chip-quiet-bg)",
+                            color: "var(--ui-chip-quiet-fg)"
                           }}
                         >
                           {s.confidence}

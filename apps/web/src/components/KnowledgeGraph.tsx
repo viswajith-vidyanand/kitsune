@@ -121,10 +121,13 @@ function relax(nodes: Placed[], edges: GraphEdge[], passes = 90): Placed[] {
   return nodes;
 }
 
+// These MUST be theme-flipping aliases (see app.css): an SVG presentation
+// attribute is not a CSS property Tailwind's dark: variant can reach, so the
+// literal light tokens here rendered the whole map as a white block in dark mode.
 const STRENGTH_COLOR: Record<GraphNode["strength"], string> = {
   strong: "var(--color-sage)",
   weak: "var(--color-honey)",
-  unvisited: "var(--color-light-outline)"
+  unvisited: "var(--kg-node)"
 };
 
 export function KnowledgeGraphView({
@@ -203,7 +206,7 @@ export function KnowledgeGraphView({
           });
         }}
         onPointerUp={() => (drag.current = null)}
-        style={{ cursor: drag.current ? "grabbing" : "grab", touchAction: "none", background: "var(--color-light-surface-container-lowest)" }}
+        style={{ cursor: drag.current ? "grabbing" : "grab", touchAction: "none", background: "var(--kg-canvas)" }}
       >
         <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
           {graph.edges.map((e, i) => {
@@ -217,7 +220,7 @@ export function KnowledgeGraphView({
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke={e.kind === "carry" ? "var(--color-sage)" : "var(--color-light-outline-variant)"}
+                stroke={e.kind === "carry" ? "var(--color-sage)" : "var(--kg-line)"}
                 strokeWidth={e.kind === "carry" ? 1.6 : 1}
                 strokeDasharray={e.kind === "carry" ? "5 4" : undefined}
                 opacity={e.kind === "carry" ? 0.9 : 0.5}
@@ -240,7 +243,7 @@ export function KnowledgeGraphView({
                 r={RADIUS[n.kind] + (hover?.id === n.id ? 3 : 0)}
                 fill={n.kind === "weak" ? "var(--color-honey)" : STRENGTH_COLOR[n.strength]}
                 fillOpacity={n.kind === "lesson" ? 0.9 : n.kind === "module" ? 0.55 : 0.85}
-                stroke={n.kind === "weak" ? "var(--color-dark-error)" : "var(--color-light-outline-variant)"}
+                stroke={n.kind === "weak" ? "var(--kg-weak-ring)" : "var(--kg-line)"}
                 strokeWidth={1}
               />
               {zoom >= LABEL_MIN_ZOOM && n.kind !== "scene" && (
@@ -248,8 +251,8 @@ export function KnowledgeGraphView({
                   y={RADIUS[n.kind] + 12}
                   textAnchor="middle"
                   fontSize={n.kind === "lesson" ? 11 : 9}
-                  fill="var(--color-light-on-surface)"
-                  style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--color-light-surface-container-lowest)", strokeWidth: 3 }}
+                  fill="var(--kg-text)"
+                  style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--kg-canvas)", strokeWidth: 3 }}
                 >
                   {n.label.length > 26 ? `${n.label.slice(0, 25)}…` : n.label}
                 </text>
@@ -270,7 +273,7 @@ export function KnowledgeGraphView({
               style={{
                 width: RADIUS[k] * 1.4,
                 height: RADIUS[k] * 1.4,
-                background: k === "weak" ? "var(--color-honey)" : k === "lesson" ? "var(--color-light-outline)" : "var(--color-sage)",
+                background: k === "weak" ? "var(--color-honey)" : k === "lesson" ? "var(--kg-node)" : "var(--color-sage)",
                 opacity: k === "scene" ? 0.85 : 0.7
               }}
             />

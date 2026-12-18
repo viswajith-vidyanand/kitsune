@@ -69,7 +69,7 @@ export function Slider({
                   className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full"
                   style={{
                     left: `${tp}%`,
-                    background: t.value <= value ? "rgba(255,255,255,.85)" : "var(--color-light-outline)"
+                    background: t.value <= value ? "rgba(255,255,255,.85)" : "var(--ui-tick-idle)"
                   }}
                 />
               );
@@ -95,7 +95,7 @@ export function Slider({
               <span
                 key={t.value}
                 className="font-label text-label-sm transition-colors duration-state-change"
-                style={{ color: t.value === value ? "var(--color-light-primary)" : "var(--color-light-on-surface-variant)" }}
+                style={{ color: t.value === value ? "var(--ui-tick-label-active)" : "var(--ui-tick-label)" }}
               >
                 {t.label}
               </span>
