@@ -7,7 +7,16 @@
 import { useState } from "react";
 import { engine } from "../api/engine";
 import { useAsync, useJob, useTeacherEvents } from "../hooks";
+import { formatEtaShort } from "../lib/format";
 import { TeacherSprite, TypewriterText, eventToState } from "../components/TeacherSprite";
+
+/** A date that always renders something honest: a missing or unparseable
+ *  timestamp used to print the literal string "Invalid Date" into the card. */
+function shortDate(raw: string | undefined): string {
+  if (!raw) return "—";
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+}
 
 export function Library({
   onPlay,
@@ -124,7 +133,7 @@ export function Library({
                 </div>
                 <footer className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
                   <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {new Date(l.createdAt).toLocaleDateString()}
+                    {shortDate(l.createdAt)}
                   </span>
                   <button
                     type="button"
@@ -171,7 +180,11 @@ export function Library({
                   </span>
                 </div>
 
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{latest.title}</h2>
+                {/* Clamped like the description: an unclamped long title overflowed the card
+                    and ran underneath the CTA button. */}
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface line-clamp-2">
+                  {latest.title || "Untitled classroom"}
+                </h2>
                 <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose line-clamp-2">
                   {latest.description || "“Ready when you are! Pick up right where you paused.”"}
                 </p>
@@ -205,8 +218,10 @@ export function Library({
                   </span>
                   <span className="font-label text-label-lg">{latestProgress > 0 ? "Resume Class" : "Start Class"}</span>
                 </button>
+                {/* The same formatter the rest of the app uses: raw minutes printed
+                    "~376 min remaining" where every other surface says "~6 h 16 min". */}
                 <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  ~{Math.max((latest.sceneCount - latest.completedScenes) * 2, 2)} min remaining
+                  {formatEtaShort(Math.max((latest.sceneCount - latest.completedScenes) * 2 * 60, 120))} remaining
                 </span>
               </div>
             </section>
@@ -303,7 +318,7 @@ export function Library({
                       </div>
                       <footer className="flex items-center justify-between pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
                         <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {new Date(l.createdAt).toLocaleDateString()}
+                          {shortDate(l.createdAt)}
                         </span>
                         <button
                           type="button"
