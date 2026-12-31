@@ -26,6 +26,8 @@ and web UI can be developed without the native shell; see `README.md`
 git clone https://github.com/viswajith-vidyanand/kitsune.git
 cd kitsune
 pnpm install --frozen-lockfile
+node scripts/fetch-sidecars.mjs --tool llama-cpp   # runtime the desktop shell spawns
+node scripts/bundle-engine.mjs                     # stages resources/ (Tauri validates these paths at build time)
 pnpm check   # the gate: engine typecheck + tests, web typecheck + build, Rust tests
 ```
 

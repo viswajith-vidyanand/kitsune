@@ -51,5 +51,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Tauri's build script validates every bundle.resources path exists at
+      # compile time. resources/ is generated (gitignored) and staged for real
+      # by scripts/bundle-engine.mjs in the release workflow, so on a fresh
+      # checkout create the empty dirs the build script insists on. Derived
+      # from tauri.conf.json so new resource dirs need no workflow change.
+      - name: Create bundle resource placeholder directories
+        run: |
+          $conf = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          foreach ($src in $conf.bundle.resources.PSObject.Properties.Name) {
+            New-Item -ItemType Directory -Force -Path (Join-Path "apps/desktop/src-tauri" $src) | Out-Null
+            Write-Output "created $src"
+          }
+
       - name: Gate (pnpm check)
         run: pnpm check
