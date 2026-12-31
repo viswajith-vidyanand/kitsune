@@ -53,4 +53,5 @@
 - `991fb4a` — worst-case Library data: hero title clamp, "Invalid Date" footer, ETA now uses formatEtaShort.
 - `9abafa6` — intentional reduced motion (movement off, 80ms colour fades kept; typewriter/fox JS already static) and Settings layout shift 145px -> 0px. Removed accidentally-committed one-off audit scripts.
 - Gate green at every commit (`scripts/check.mjs`). Vault mirror of measured results: brain/Projects/kitsune.md.
-- Next: Track D (CI/release readiness). v0.1.0 is live (see Blockers).
+- Track D done: CI (windows-latest, `pnpm check` on push/PRs; first green run 52955911178), tag-triggered release workflow (fetches only llama-cpp, never the model), issue forms, PR template, CONTRIBUTING. Fresh-checkout gotcha: cargo test needs bundle resource placeholders (CI derives them from tauri.conf.json).
+- Next (owner's pick): Track C E2E suite, Track E design-system doc, or Track F learner probe.
