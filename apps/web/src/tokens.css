@@ -216,11 +216,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
   *,
   *::before,
   *::after {
+    /* Movement stops here; state feedback does not. The old blanket kill also
+       froze colour/opacity transitions, so a button press or theme switch gave
+       no visible response at all. Keep a short fade, drop every transform. */
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: background-color, color, opacity, border-color, fill, stroke !important;
+    transition-duration: 80ms !important;
   }
 }

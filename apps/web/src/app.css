@@ -395,8 +395,30 @@ html.kx-theme *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Decorative loops and entrance movement: off. (TypewriterText and the fox
+     canvas already render statically under this preference in JS.) */
   canvas.pixel-fox,
-  [data-component-id="badge-dot"] {
+  [data-component-id="badge-dot"],
+  .toast-enter,
+  .paper-slide-enter,
+  .stamp-enter,
+  .panel-enter {
     animation: none;
+  }
+  /* Hover lift / press scale are movement too — remove them, keep the shadow. */
+  button:not(:disabled):hover,
+  a[href]:hover,
+  .classroom-card:hover {
+    translate: none;
+  }
+  button:not(:disabled):active {
+    scale: none;
+  }
+  /* The theme crossfade is colour-only, but 450ms of it is still a transition
+     the user asked not to sit through. */
+  html.kx-theme *,
+  html.kx-theme *::before,
+  html.kx-theme *::after {
+    transition-duration: 0.01ms !important;
   }
 }

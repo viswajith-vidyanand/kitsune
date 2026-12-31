@@ -92,11 +92,13 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
         aria-label="Hardware profile"
         className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md grid grid-cols-1 sm:grid-cols-3 gap-gutter-md"
       >
-        <div>
+        {/* min-h reserves the resolved line so the panel does not grow 145px and
+                     reflow everything below it when system info finally lands. */}
+          <div>
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Detected Chip
           </span>
-          <p className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface min-h-6 line-clamp-2">
             {sys.loading
               ? "Detecting…"
               : sys.data?.gpu && sys.data.gpu !== "unknown"
@@ -108,7 +110,7 @@ export function Settings({ onReplaySetup }: { onReplaySetup?: () => void }) {
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Memory
           </span>
-          <p className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          <p className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums min-h-[18px]">
             {sys.loading
               ? "Detecting…"
               : sys.data

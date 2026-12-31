@@ -239,7 +239,10 @@ export function ModelSetupPanel({
               <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                 Hardware Scan
               </h2>
-              <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {/* The resolved line is much longer than the placeholder, so this paragraph
+                reflowed the whole panel by ~145px when system info landed.
+                Reserving the resolved height (and clamping) removes the shift. */}
+              <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant min-h-[32px] line-clamp-2">
                 {sysLoading
                   ? "Detecting GPU, RAM, CPU, and disk…"
                   : sys
