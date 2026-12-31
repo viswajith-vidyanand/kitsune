@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Kitsune is broken or behaves wrongly
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please include steps that reproduce the problem —
+        "it crashed" without a recipe usually can't be acted on.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before reporting
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: The problem still happens on the latest release (or latest main)
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, and what went wrong instead of what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      render: shell
+      placeholder: |
+        1. ...
+        2. ...
+        3. ... (error appears)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        The installed app writes diagnostics to `%LOCALAPPDATA%\dev.kitsune.app\logs\`
+        (`sidecar.log`, `engine.log`, `llama-server.log`). Paste the relevant
+        lines — and redact API keys or tokens first.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Kitsune version
+      placeholder: e.g. v0.1.0 (shown in Settings), or "built from source at <commit>"
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: e.g. Windows 11, RTX 3060 Laptop 6 GB VRAM, 16 GB RAM, local Qwen3-8B

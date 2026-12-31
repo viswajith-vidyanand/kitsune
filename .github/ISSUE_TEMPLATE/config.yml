@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Build-from-source help
+    url: https://github.com/viswajith-vidyanand/kitsune/blob/main/README.md#build-from-source
+    about: Prerequisites, tool/model downloads, and the local dev loop are documented in the README.

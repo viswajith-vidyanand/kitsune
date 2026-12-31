@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement for Kitsune
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before suggesting
+      options:
+        - label: I searched existing issues and requests — this isn't already covered
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that Kitsune makes hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: The outcome you want
+      description: Describe the behaviour, not the implementation. How would you know it works?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Workarounds you use today, or other tools you've tried.

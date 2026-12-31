@@ -1,0 +1,93 @@
+name: Release
+
+# Cut a release by pushing a version tag:
+#   git tag -a v0.2.0 -m "Kitsune v0.2.0" && git push origin v0.2.0
+# (or dispatch this workflow from an existing v* tag.)
+#
+# The workflow builds the NSIS installer on a Windows runner and attaches it
+# to the GitHub release. It fetches llama.cpp (the runtime the installer
+# ships) but deliberately NOT the 4.7 GB chat model, which never ships in the
+# installer. Curated notes are used when docs/release-notes-<tag>.md exists;
+# otherwise GitHub generates them from the commit history.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build installer and publish release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch llama.cpp runtime (not the model)
+        run: node scripts/fetch-sidecars.mjs --tool llama-cpp
+
+      - name: Stage engine bundle
+        run: node scripts/bundle-engine.mjs
+
+      - name: Build NSIS installer
+        run: pnpm --filter desktop tauri build
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kitsune-${{ github.ref_name }}-installer
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          case "$tag" in
+            v*) ;;
+            *) echo "This workflow must run from a v* tag (push a tag like v0.1.0, or dispatch it from the tag). Got ref: $tag" >&2; exit 1 ;;
+          esac
+          installer="$(ls apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | head -n 1)"
+          echo "installer: $installer"
+          notes="docs/release-notes-${tag}.md"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$installer" --repo "$GITHUB_REPOSITORY" --clobber
+          elif [ -f "$notes" ]; then
+            gh release create "$tag" "$installer" --repo "$GITHUB_REPOSITORY" --title "Kitsune $tag" --notes-file "$notes"
+          else
+            gh release create "$tag" "$installer" --repo "$GITHUB_REPOSITORY" --title "Kitsune $tag" --generate-notes
+          fi
