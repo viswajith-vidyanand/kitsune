@@ -37,7 +37,7 @@
 
 - 70B-class models are unreachable on this machine (15.4 GB RAM) — 8B Q4_K_M is the pinned model.
 - Real per-scene gen time is ~150–200 s; the ETA constant (2500 tokens/scene) is optimistic — recalibrate from a measured generation.
-- No git remote / no push — the owner confirms before any push.
+- Git remote `origin` = github.com/viswajith-vidyanand/kitsune, pushed through `9abafa6`. First release still needs `gh auth login` (owner), then an installer rebuild (current 419 MB build predates Track B).
 
 ## Environment notes (this machine)
 
@@ -45,3 +45,12 @@
 - Node 24, pnpm 12, Rust stable, Tauri 2.
 - Model staged at `%LOCALAPPDATA%\dev.kitsune.app\models\qwen3-8b-q4_k_m.gguf`.
 - Zombie processes on 8080/8781 caused stale responses twice — always kill the port listeners before restarting.
+
+## Session log — 2026-12-31 (Track B close-out)
+
+- Measured audit at 1440x900 (Playwright): contrast 0 violations (7 screens x light+dark); no horizontal overflow at 1000/1100/1180/1440; heading shift 0px on all screens. Don't re-run unless tokens/structure change.
+- `da9701a` — knowledge map white block in dark mode fixed via theme aliases (`--kg-*` in app.css); SVG fill/stroke cannot take Tailwind `dark:`.
+- `991fb4a` — worst-case Library data: hero title clamp, "Invalid Date" footer, ETA now uses formatEtaShort.
+- `9abafa6` — intentional reduced motion (movement off, 80ms colour fades kept; typewriter/fox JS already static) and Settings layout shift 145px -> 0px. Removed accidentally-committed one-off audit scripts.
+- Gate green at every commit (`scripts/check.mjs`). Vault mirror of measured results: brain/Projects/kitsune.md.
+- Next: owner runs `gh auth login` -> rebuild installer (419 MB build predates Track B) -> v0.1.0 release -> Track D (CI/release readiness).
