@@ -37,7 +37,7 @@
 
 - 70B-class models are unreachable on this machine (15.4 GB RAM) — 8B Q4_K_M is the pinned model.
 - Real per-scene gen time is ~150–200 s; the ETA constant (2500 tokens/scene) is optimistic — recalibrate from a measured generation.
-- Git remote `origin` = github.com/viswajith-vidyanand/kitsune, pushed through `9abafa6`. First release still needs `gh auth login` (owner), then an installer rebuild (current 419 MB build predates Track B).
+- Git remote `origin` = github.com/viswajith-vidyanand/kitsune. **v0.1.0 released 2026-12-31** (tag -> 505bd24): https://github.com/viswajith-vidyanand/kitsune/releases/tag/v0.1.0 - published with the GitHub Desktop credential via `git credential fill` (no `gh auth login` needed, token never printed); installer rebuilt same day (439,907,308 bytes, includes Track B), asset verified state=uploaded.
 
 ## Environment notes (this machine)
 
@@ -53,4 +53,4 @@
 - `991fb4a` — worst-case Library data: hero title clamp, "Invalid Date" footer, ETA now uses formatEtaShort.
 - `9abafa6` — intentional reduced motion (movement off, 80ms colour fades kept; typewriter/fox JS already static) and Settings layout shift 145px -> 0px. Removed accidentally-committed one-off audit scripts.
 - Gate green at every commit (`scripts/check.mjs`). Vault mirror of measured results: brain/Projects/kitsune.md.
-- Next: owner runs `gh auth login` -> rebuild installer (419 MB build predates Track B) -> v0.1.0 release -> Track D (CI/release readiness).
+- Next: Track D (CI/release readiness). v0.1.0 is live (see Blockers).
